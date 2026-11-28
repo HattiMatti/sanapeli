@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { statSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
@@ -55,8 +56,17 @@ function send(socket: WebSocket, message: ServerMessage): void {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
 }
 
+function buildId(): string {
+  if (!PRODUCTION) return "dev";
+  try {
+    return String(statSync(join(DIST, "index.html")).mtimeMs);
+  } catch {
+    return "none";
+  }
+}
+
 function sendState(socket: WebSocket, client: Client): void {
-  send(socket, { type: "state", state: game.stateFor(client.playerId, joinUrl), serverNow: Date.now() });
+  send(socket, { type: "state", state: game.stateFor(client.playerId, joinUrl), serverNow: Date.now(), buildId: buildId() });
 }
 
 function broadcast(): void {

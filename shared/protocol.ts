@@ -68,5 +68,6 @@ export type ClientMessage =
   | { type: "reset-scores" };
 
 export type ServerMessage =
-  | { type: "state"; state: GameState; serverNow: number }
+  /** `buildId` changes whenever the client is rebuilt, so open pages know to reload. */
+  | { type: "state"; state: GameState; serverNow: number; buildId: string }
   | { type: "submitted"; result: SubmitResult };

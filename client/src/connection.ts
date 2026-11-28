@@ -3,6 +3,9 @@ import type { ClientMessage, GameState, ServerMessage, SubmitResult } from "../.
 
 const MAX_RETRY_MS = 4_000;
 
+/** The build this page was loaded with, learned from the first state message. */
+let loadedBuildId: string | undefined;
+
 export interface Feedback {
   result: SubmitResult;
   id: number;
@@ -44,6 +47,11 @@ export function useGame(hello: ClientMessage | null) {
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data) as ServerMessage;
         if (message.type === "state") {
+          loadedBuildId ??= message.buildId;
+          if (message.buildId !== loadedBuildId) {
+            location.reload();
+            return;
+          }
           setClockOffset(message.serverNow - Date.now());
           setState(message.state);
         } else if (message.type === "submitted") {
