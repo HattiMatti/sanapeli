@@ -483,45 +483,171 @@ a {
 }
 
 .host-play {
-  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 48px;
+  gap: 4dvh;
 }
-.host-play .board-area {
-  flex: 0 1 auto;
+.round-label {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
-.host-play .grid-frame {
-  width: min(80dvh, 60vw);
+
+.timer-ring {
+  position: relative;
+  width: min(42dvh, 60vw);
+  aspect-ratio: 1;
 }
-.host-play .cell {
-  font-size: min(9dvh, 6vw);
+.timer-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
 }
-.host-side {
+.ring-track,
+.ring-progress {
+  fill: none;
+  stroke-width: 7;
+}
+.ring-track {
+  stroke: var(--panel-2);
+}
+.ring-progress {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 250ms linear, stroke 300ms;
+}
+.timer-ring.urgent .ring-progress {
+  stroke: var(--bad);
+}
+.ring-label {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 260px;
+  align-items: center;
+  justify-content: center;
 }
-.host-side .timer {
-  font-size: 5rem;
+.ring-time {
+  font-size: min(11dvh, 14vw);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
-.live-scores {
+.timer-ring.urgent .ring-time {
+  color: var(--bad);
+  animation: pulse 1s infinite;
+}
+.ring-done {
+  font-size: min(5dvh, 7vw);
+  font-weight: 900;
+  color: var(--accent);
+}
+.timer-ring .countdown {
+  font-size: min(18dvh, 24vw);
+}
+
+.player-cards {
   list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 1.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+  max-width: 1200px;
 }
-.live-scores li {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
+.player-card {
+  position: relative;
+  width: 170px;
+  padding: 20px 12px 16px;
+  border-radius: 22px;
   background: var(--panel);
-  padding: 10px 16px;
-  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: card-in 400ms ease-out;
+  transition: transform 300ms, box-shadow 300ms;
+}
+.player-card.leading {
+  box-shadow: 0 0 0 3px var(--accent);
+  transform: translateY(-6px);
+}
+.player-card.offline {
+  opacity: 0.4;
+}
+.avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.6rem;
+  font-weight: 900;
+  color: var(--accent-text);
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.18);
+}
+.player-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-count {
+  font-size: 2.4rem;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  animation: count-pop 350ms ease-out;
+}
+.player-count span {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.player-total {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.crowded .timer-ring {
+  width: min(30dvh, 50vw);
+}
+.crowded .ring-time {
+  font-size: min(8dvh, 11vw);
+}
+.crowded .player-cards {
+  gap: 12px;
+}
+.crowded .player-card {
+  width: 130px;
+  padding: 12px 8px 10px;
+  gap: 4px;
+}
+.crowded .avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 1.6rem;
+}
+.crowded .player-name {
+  font-size: 1.05rem;
+}
+.crowded .player-count {
+  font-size: 1.8rem;
+}
+.bump {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--good);
+  pointer-events: none;
+  animation: bump-up 900ms ease-out forwards;
 }
 
 .host-columns {
@@ -547,9 +673,6 @@ a {
 }
 
 @media (max-width: 800px) {
-  .host-play {
-    flex-direction: column;
-  }
   .host-columns {
     grid-template-columns: 1fr;
   }
@@ -581,6 +704,31 @@ a {
   }
   to {
     transform: scale(1);
+  }
+}
+@keyframes card-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes count-pop {
+  40% {
+    transform: scale(1.35);
+    color: var(--good);
+  }
+}
+@keyframes bump-up {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-30px);
+    opacity: 0;
   }
 }
 @keyframes pulse {

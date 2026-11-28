@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import type { PlayerSummary } from "../../shared/protocol.ts";
+import { ROUND_MS } from "../../shared/rules.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, Results, formatTime } from "./common.tsx";
 
 function useQrCode(text: string | undefined): string | null {
   const [svg, setSvg] = useState<string | null>(null);
@@ -46,7 +48,15 @@ export function Host() {
         <h1 className="logo huge">Sanapeli</h1>
         <p className="lead">Liity puhelimella samasta Wi-Fi-verkosta</p>
         <JoinCode url={state.joinUrl} />
-        <PlayerChips players={state.players} />
+        {state.players.length === 0 ? (
+          <p className="muted">Ei vielä pelaajia.</p>
+        ) : (
+          <ul className="player-cards">
+            {state.players.map((player) => (
+              <PlayerCard key={player.id} player={player} live={false} />
+            ))}
+          </ul>
+        )}
         <button className="primary big" onClick={start} disabled={state.players.length === 0}>
           Aloita kierros
         </button>
@@ -85,28 +95,95 @@ export function Host() {
   }
 
   const beforeStart = now < state.startsAt;
-  const players = [...state.players].sort((a, b) => b.wordCount - a.wordCount);
+  const timeUp = now >= state.endsAt;
+  const topCount = Math.max(0, ...state.players.map((player) => player.wordCount));
 
   return (
-    <main className="screen host host-play">
+    <main className={`screen host host-play ${state.players.length > 6 ? "crowded" : ""}`}>
       <ConnectionBanner connected={connected} />
-      <div className={`board-area ${beforeStart ? "waiting" : ""}`}>
-        <Grid board={state.board!} disabled />
-        {beforeStart && <Countdown remainingMs={state.startsAt - now} />}
-        {!beforeStart && now >= state.endsAt && <div className="overlay-text">Aika loppui!</div>}
-      </div>
-      <aside className="host-side">
-        <Timer remainingMs={beforeStart ? state.endsAt - state.startsAt : state.endsAt - now} />
-        <p className="muted">Kierros {state.round}</p>
-        <ol className="live-scores">
-          {players.map((player) => (
-            <li key={player.id} className={player.connected ? "" : "offline"}>
-              <span>{player.name}</span>
-              <span>{player.wordCount} sanaa</span>
-            </li>
-          ))}
-        </ol>
-      </aside>
+      <p className="round-label">Kierros {state.round}</p>
+      <TimerRing
+        remainingMs={beforeStart ? ROUND_MS : state.endsAt - now}
+        countdownMs={beforeStart ? state.startsAt - now : 0}
+        timeUp={timeUp}
+      />
+      <ul className="player-cards">
+        {state.players.map((player) => (
+          <PlayerCard key={player.id} player={player} leading={topCount > 0 && player.wordCount === topCount} />
+        ))}
+      </ul>
     </main>
+  );
+}
+
+const AVATAR_COLORS = ["#ff5d73", "#3ddc97", "#4cc9f0", "#ffd166", "#b388ff", "#f4a259", "#06d6a0", "#ff8fab"];
+
+function avatarColor(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+function Avatar({ player }: { player: PlayerSummary }) {
+  return (
+    <div className="avatar" style={{ background: avatarColor(player.id) }}>
+      {player.name.charAt(0).toUpperCase()}
+    </div>
+  );
+}
+
+function PlayerCard({ player, leading = false, live = true }: { player: PlayerSummary; leading?: boolean; live?: boolean }) {
+  const previous = useRef(player.wordCount);
+  const [bump, setBump] = useState(0);
+  useEffect(() => {
+    if (player.wordCount > previous.current) setBump((count) => count + 1);
+    previous.current = player.wordCount;
+  }, [player.wordCount]);
+
+  return (
+    <li className={`player-card ${player.connected ? "" : "offline"} ${leading ? "leading" : ""}`}>
+      <Avatar player={player} />
+      <div className="player-name">{player.name}</div>
+      {live && (
+        <div className="player-count" key={bump}>
+          {player.wordCount}
+          <span>{player.wordCount === 1 ? "sana" : "sanaa"}</span>
+        </div>
+      )}
+      {live && bump > 0 && (
+        <div className="bump" key={`bump-${bump}`}>
+          +1
+        </div>
+      )}
+      {player.total > 0 && <div className="player-total">{player.total} p</div>}
+    </li>
+  );
+}
+
+const RING_RADIUS = 45;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+function TimerRing({ remainingMs, countdownMs, timeUp }: { remainingMs: number; countdownMs: number; timeUp: boolean }) {
+  const fraction = Math.min(1, Math.max(0, remainingMs / ROUND_MS));
+  const urgent = !countdownMs && remainingMs <= 10_000;
+  let label = <span className="ring-time">{formatTime(remainingMs)}</span>;
+  if (countdownMs > 0) label = <Countdown remainingMs={countdownMs} />;
+  else if (timeUp) label = <span className="ring-done">Aika loppui!</span>;
+
+  return (
+    <div className={`timer-ring ${urgent ? "urgent" : ""}`}>
+      <svg viewBox="0 0 100 100" aria-hidden>
+        <circle className="ring-track" cx="50" cy="50" r={RING_RADIUS} />
+        <circle
+          className="ring-progress"
+          cx="50"
+          cy="50"
+          r={RING_RADIUS}
+          strokeDasharray={RING_LENGTH}
+          strokeDashoffset={RING_LENGTH * (1 - fraction)}
+        />
+      </svg>
+      <div className="ring-label">{label}</div>
+    </div>
   );
 }
