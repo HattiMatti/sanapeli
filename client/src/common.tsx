@@ -1,7 +1,14 @@
 import { useState } from "react";
 import type { NightStatus, PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
 import { rankingOrder } from "../../shared/reveal.ts";
-import type { GameSettings } from "../../shared/rules.ts";
+import {
+  BOARD_SIZES,
+  MIN_LENGTH_OPTIONS,
+  NIGHT_ROUNDS_OPTIONS,
+  ROUND_SECONDS_OPTIONS,
+  STYLES,
+  type GameSettings,
+} from "../../shared/rules.ts";
 import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, type Twist } from "../../shared/twists.ts";
 
 export function minutesLabel(seconds: number): string {
@@ -229,4 +236,82 @@ export function Attribution() {
 export function ConnectionBanner({ connected }: { connected: boolean }) {
   if (connected) return null;
   return <div className="banner">Yhdistetään palvelimeen…</div>;
+}
+
+interface ModeRowProps<T extends string | number> {
+  label: string;
+  options: readonly T[];
+  value: T;
+  format: (option: T) => string;
+  onChange: (option: T) => void;
+}
+
+function ModeRow<T extends string | number>({ label, options, value, format, onChange }: ModeRowProps<T>) {
+  return (
+    <div className="mode-row">
+      <span className="mode-label">{label}</span>
+      <div className="segmented" role="radiogroup" aria-label={label}>
+        {options.map((option) => (
+          <button
+            key={option}
+            role="radio"
+            aria-checked={value === option}
+            className={value === option ? "active" : ""}
+            onClick={() => onChange(option)}
+          >
+            {format(option)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
+  return (
+    <div className="mode-picker">
+      <ModeRow
+        label="Pelityyli"
+        options={STYLES}
+        value={settings.style}
+        format={(style) => (style === "classic" ? "Klassinen" : "Juhla ✨")}
+        onChange={(style) => onChange({ ...settings, style })}
+      />
+      {settings.style === "party" && (
+        <ModeRow
+          label="Peli-ilta"
+          options={NIGHT_ROUNDS_OPTIONS}
+          value={settings.nightRounds}
+          format={nightRoundsLabel}
+          onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
+        />
+      )}
+      <ModeRow
+        label="Ruudukko"
+        options={BOARD_SIZES}
+        value={settings.size}
+        format={(size) => `${size}×${size}`}
+        onChange={(size) => onChange({ ...settings, size })}
+      />
+      <ModeRow
+        label="Lyhin sana"
+        options={MIN_LENGTH_OPTIONS}
+        value={settings.minLength}
+        format={(minLength) => `${minLength} kirjainta`}
+        onChange={(minLength) => onChange({ ...settings, minLength })}
+      />
+      <ModeRow
+        label="Kierroksen pituus"
+        options={ROUND_SECONDS_OPTIONS}
+        value={settings.seconds}
+        format={minutesLabel}
+        onChange={(seconds) => onChange({ ...settings, seconds })}
+      />
+      <p className="mode-hint">
+        {settings.style === "classic"
+          ? "Pelkkä sananetsintä ilman erikoisuuksia."
+          : "Joka kierroksella erikoisuus, tulosten paljastus isolla ruudulla ja halutessa peli-ilta voittajineen."}
+      </p>
+    </div>
+  );
 }

@@ -754,6 +754,44 @@ a {
   font-size: 0.95rem;
 }
 
+.phone-options {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.options-toggle {
+  background: var(--panel);
+  padding: 0.6em 1em;
+  line-height: 1.5;
+}
+.options-icon {
+  margin-left: 6px;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.options-panel {
+  width: 100%;
+  max-width: 420px;
+  padding: 14px 10px;
+  border-radius: 16px;
+  background: var(--panel-2);
+}
+.options-panel .mode-row {
+  flex-direction: column;
+  gap: 4px;
+}
+.options-panel .mode-label {
+  min-width: 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+.options-panel .segmented button {
+  padding: 0.5em 0.75em;
+}
+
 .sound-controls {
   position: fixed;
   bottom: 16px;

@@ -2,17 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { ClientMessage, GameState, NightStatus, PlayerResult, PlayerSummary, RoundResults } from "../../shared/protocol.ts";
 import { LETTER_MS, RANK_STEP_MS, revealSteps, stepAt, type RevealStep } from "../../shared/reveal.ts";
-import {
-  BOARD_SIZES,
-  COUNTDOWN_MS,
-  MIN_LENGTH_OPTIONS,
-  NIGHT_ROUNDS_OPTIONS,
-  ROUND_SECONDS_OPTIONS,
-  STYLES,
-  findPath,
-  type Board,
-  type GameSettings,
-} from "../../shared/rules.ts";
+import { COUNTDOWN_MS, findPath, type Board } from "../../shared/rules.ts";
 import { isRushOn, type Twist } from "../../shared/twists.ts";
 import { detectAnnouncements, newMemory, type Announcement } from "./announcements.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
@@ -23,6 +13,7 @@ import {
   Awards,
   ConnectionBanner,
   Countdown,
+  ModePicker,
   Results,
   TwistBadge,
   avatarColor,
@@ -260,84 +251,6 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
       <Announcements players={state.players} party twist={state.twist} />
       {cards}
     </main>
-  );
-}
-
-interface ModeRowProps<T extends string | number> {
-  label: string;
-  options: readonly T[];
-  value: T;
-  format: (option: T) => string;
-  onChange: (option: T) => void;
-}
-
-function ModeRow<T extends string | number>({ label, options, value, format, onChange }: ModeRowProps<T>) {
-  return (
-    <div className="mode-row">
-      <span className="mode-label">{label}</span>
-      <div className="segmented" role="radiogroup" aria-label={label}>
-        {options.map((option) => (
-          <button
-            key={option}
-            role="radio"
-            aria-checked={value === option}
-            className={value === option ? "active" : ""}
-            onClick={() => onChange(option)}
-          >
-            {format(option)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
-  return (
-    <div className="mode-picker">
-      <ModeRow
-        label="Pelityyli"
-        options={STYLES}
-        value={settings.style}
-        format={(style) => (style === "classic" ? "Klassinen" : "Juhla ✨")}
-        onChange={(style) => onChange({ ...settings, style })}
-      />
-      {settings.style === "party" && (
-        <ModeRow
-          label="Peli-ilta"
-          options={NIGHT_ROUNDS_OPTIONS}
-          value={settings.nightRounds}
-          format={nightRoundsLabel}
-          onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
-        />
-      )}
-      <ModeRow
-        label="Ruudukko"
-        options={BOARD_SIZES}
-        value={settings.size}
-        format={(size) => `${size}×${size}`}
-        onChange={(size) => onChange({ ...settings, size })}
-      />
-      <ModeRow
-        label="Lyhin sana"
-        options={MIN_LENGTH_OPTIONS}
-        value={settings.minLength}
-        format={(minLength) => `${minLength} kirjainta`}
-        onChange={(minLength) => onChange({ ...settings, minLength })}
-      />
-      <ModeRow
-        label="Kierroksen pituus"
-        options={ROUND_SECONDS_OPTIONS}
-        value={settings.seconds}
-        format={minutesLabel}
-        onChange={(seconds) => onChange({ ...settings, seconds })}
-      />
-      <p className="mode-hint">
-        {settings.style === "classic"
-          ? "Pelkkä sananetsintä ilman erikoisuuksia."
-          : "Joka kierroksella erikoisuus, tulosten paljastus isolla ruudulla ja halutessa peli-ilta voittajineen."}
-      </p>
-    </div>
   );
 }
 

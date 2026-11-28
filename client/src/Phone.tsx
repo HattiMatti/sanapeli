@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { RejectReason } from "../../shared/protocol.ts";
-import { AVATAR_EMOJIS, wordFromPath } from "../../shared/rules.ts";
+import type { ClientMessage, RejectReason } from "../../shared/protocol.ts";
+import { AVATAR_EMOJIS, wordFromPath, type GameSettings } from "../../shared/rules.ts";
 import { isRushOn } from "../../shared/twists.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer, TwistBadge, modeLabel } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, ModePicker, PlayerChips, Results, Timer, TwistBadge, modeLabel } from "./common.tsx";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
@@ -117,6 +117,30 @@ function NameForm({ initialName, initialEmoji, onSubmit }: NameFormProps) {
   );
 }
 
+interface OptionsProps {
+  settings: GameSettings;
+  prefix?: string;
+  connected: boolean;
+  send: (message: ClientMessage) => void;
+}
+
+function Options({ settings, prefix = "", connected, send }: OptionsProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="phone-options">
+      <button className="mode-badge options-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {prefix}
+        {modeLabel(settings)} <span className="options-icon">{open ? "✕" : "⚙️ Asetukset"}</span>
+      </button>
+      {open && (
+        <div className="options-panel">
+          <ModePicker settings={settings} onChange={(changed) => connected && send({ type: "settings", settings: changed })} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Phone() {
   const [name, setName] = useState(() => storageGet(NAME_KEY) ?? "");
   const [emoji, setEmoji] = useState(() => storageGet(EMOJI_KEY) ?? "");
@@ -192,7 +216,7 @@ export function Phone() {
           </button>
         </p>
         <PlayerChips players={state.players} youId={id} />
-        <p className="mode-badge">{modeLabel(state.settings)}</p>
+        <Options settings={state.settings} connected={connected} send={send} />
         <button
           className={`ready-button ${you?.ready ? "active" : ""}`}
           onClick={() => send({ type: "ready", ready: !you?.ready })}
@@ -244,7 +268,7 @@ export function Phone() {
         >
           {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
         </button>
-        <p className="mode-badge">Seuraava kierros: {modeLabel(state.settings)}</p>
+        <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />
         <Results key={state.results.round} results={state.results} youId={id} />
       </main>
     );
