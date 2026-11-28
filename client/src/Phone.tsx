@@ -4,6 +4,7 @@ import { wordFromPath } from "../../shared/rules.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
 import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer } from "./common.tsx";
+import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
 const NAME_KEY = "sanapeli-name";
@@ -96,12 +97,17 @@ export function Phone() {
   const playing = state?.phase === "playing";
   const now = useServerNow(clockOffset, playing);
   useWakeLock(playing);
+  const soundControls = useSoundControls();
 
   const [showFeedback, setShowFeedback] = useState(false);
   useEffect(() => {
     if (!feedback) return;
     setShowFeedback(true);
-    navigator.vibrate?.(feedback.result.ok ? 25 : [15, 40, 15]);
+    const { result } = feedback;
+    if (result.ok) sounds.found(result.points);
+    else if (result.reason === "already-found") sounds.duplicate();
+    else sounds.rejected();
+    navigator.vibrate?.(result.ok ? 25 : [15, 40, 15]);
     const timer = setTimeout(() => setShowFeedback(false), FEEDBACK_MS);
     return () => clearTimeout(timer);
   }, [feedback]);
@@ -144,6 +150,9 @@ export function Phone() {
         <PlayerChips players={state.players} youId={id} />
         <button className="primary big" onClick={() => send({ type: "start" })} disabled={!connected}>
           Aloita kierros
+        </button>
+        <button className="secondary" onClick={soundControls.toggleMuted}>
+          {soundControls.muted ? "Äänet: pois" : "Äänet: päällä"}
         </button>
         <p className="muted small">Etsi sanoja vetämällä sormella vierekkäisten kirjainten yli. Sanojen pitää olla perusmuodossa.</p>
         <Attribution />

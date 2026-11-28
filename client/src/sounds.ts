@@ -73,6 +73,22 @@ export const sounds = {
     tone(220, 0, 0.7, { type: "sawtooth", volume: 0.14, slideTo: 110 });
     tone(330, 0, 0.7, { type: "square", volume: 0.06, slideTo: 165 });
   },
+  /** A rising run of notes: one for a 1-point word, up to five for 11 points. */
+  found(points: number) {
+    const notes = [660, 784, 880, 1047, 1319];
+    const count = points >= 11 ? 5 : points >= 5 ? 4 : points >= 3 ? 3 : points >= 2 ? 2 : 1;
+    notes.slice(0, count).forEach((frequency, index) => {
+      const last = index === count - 1;
+      tone(frequency, index * 0.07, last ? 0.25 : 0.1, { type: "triangle", volume: 0.22 });
+    });
+  },
+  duplicate() {
+    tone(392, 0, 0.09, { type: "triangle", volume: 0.16 });
+    tone(392, 0.12, 0.09, { type: "triangle", volume: 0.16 });
+  },
+  rejected() {
+    tone(180, 0, 0.22, { type: "sawtooth", volume: 0.08, slideTo: 120 });
+  },
   results() {
     [523, 659, 784].forEach((frequency, index) => tone(frequency, index * 0.12, 0.2, { type: "triangle", volume: 0.2 }));
     tone(1047, 0.36, 0.6, { type: "triangle", volume: 0.22 });
