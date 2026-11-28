@@ -18,13 +18,14 @@ import type {
   PlayerSummary,
   RoundAwards,
   RoundResults,
+  SecretFinder,
   SubmitResult,
 } from "../shared/protocol.ts";
 import { revealDuration } from "../shared/reveal.ts";
-import { scoreFind, type Twist } from "../shared/twists.ts";
+import { SECRET_BONUS, scoreFind, type Twist } from "../shared/twists.ts";
 import { generateBoard } from "./board.ts";
 import type { Dictionary } from "./dictionary.ts";
-import { pickTwist } from "./twists.ts";
+import { pickSecret, pickTwist } from "./twists.ts";
 
 /** Submissions sent just before the buzzer may arrive a little late. */
 const LATE_GRACE_MS = 750;
@@ -50,6 +51,13 @@ interface Find {
   path: number[];
   points: number;
   boosted: boolean;
+  secret: boolean;
+}
+
+interface Secret {
+  word: string;
+  path: number[];
+  foundBy: SecretFinder | null;
 }
 
 interface Player {
@@ -78,6 +86,7 @@ export class Game {
   startsAt = 0;
   endsAt = 0;
   twist: Twist | null = null;
+  secret: Secret | null = null;
   results: RoundResults | null = null;
   players = new Map<string, Player>();
   /** Fixed for the duration of a round; can be changed in the lobby or on the results screen. */
@@ -129,6 +138,13 @@ export class Game {
     this.onChange();
   }
 
+  /** Removes a player who left or joined twice; their phone has to sign up again to play. */
+  kick(id: string): void {
+    if (!this.players.delete(id)) return;
+    if (this.results) this.results = { ...this.results, players: this.results.players.filter((player) => player.id !== id) };
+    this.onChange();
+  }
+
   setReady(id: string, ready: unknown): void {
     const player = this.players.get(id);
     if (!player || this.phase === "playing" || typeof ready !== "boolean") return;
@@ -144,8 +160,8 @@ export class Game {
     this.onChange();
   }
 
-  /** `board` and `twist` are for tests; normally both are generated. */
-  start(board?: Board, twist?: Twist | null): void {
+  /** `board`, `twist` and `secret` are for tests; normally they are generated. */
+  start(board?: Board, twist?: Twist | null, secret?: string | null): void {
     if (this.phase === "playing") return;
     // After a finished night every new round starts from zero, whatever the style.
     if (this.results?.night?.final) this.startNight();
@@ -169,9 +185,13 @@ export class Game {
       this.possibleWords = generated.words;
     }
     const roundMs = this.settings.seconds * 1000;
-    if (this.settings.style === "classic") this.twist = null;
+    const party = this.settings.style === "party";
+    if (!party) this.twist = null;
     else if (twist !== undefined) this.twist = twist;
     else this.twist = pickTwist(this.board, this.possibleWords, roundMs, this.twist?.type ?? null);
+    const secretWord = !party ? null : secret !== undefined ? secret : pickSecret(this.possibleWords, this.settings.minLength);
+    const secretPath = secretWord ? findPath(this.board, secretWord) : null;
+    this.secret = secretWord && secretPath ? { word: secretWord, path: secretPath, foundBy: null } : null;
 
     this.round++;
     this.phase = "playing";
@@ -200,9 +220,11 @@ export class Game {
     if (player.finds.some((find) => find.word === word)) return { ok: false, word, reason: "already-found" };
     if (!this.dictionary.has(word)) return { ok: false, word, reason: "not-a-word" };
     const { points, boosted } = scoreFind(word, path, this.twist, now, this.endsAt);
-    player.finds.push({ word, path, points, boosted });
+    const secret = this.secret?.word === word && !this.secret.foundBy;
+    if (secret) this.secret!.foundBy = { id: player.id, name: player.name, emoji: player.emoji };
+    player.finds.push({ word, path, points, boosted, secret });
     this.onChange();
-    return { ok: true, word, points, boosted };
+    return secret ? { ok: true, word, points: points + SECRET_BONUS, boosted, secret } : { ok: true, word, points, boosted };
   }
 
   endRound(): void {
@@ -217,9 +239,10 @@ export class Game {
 
     const players: PlayerResult[] = [...this.players.values()].map((player) => {
       const words = player.finds
-        .map(({ word, path, points, boosted }) => {
+        .map(({ word, path, points, boosted, secret }) => {
           const shared = (finders.get(word) ?? 0) > 1;
-          return { word, path, shared, points: shared ? SHARED_WORD_POINTS : points, boosted: boosted && !shared };
+          const wordPoints = (shared ? SHARED_WORD_POINTS : points) + (secret ? SECRET_BONUS : 0);
+          return { word, path, shared, secret, points: wordPoints, boosted: boosted && !shared };
         })
         .sort((a, b) => b.points - a.points || b.word.length - a.word.length || a.word.localeCompare(b.word, "fi"));
       const score = words.reduce((sum, word) => sum + word.points, 0);
@@ -242,6 +265,7 @@ export class Game {
       possibleCount: this.possibleWords.size,
       twist: this.twist,
       bestMissed: bestMissedPath ? { word: missed[0], path: bestMissedPath } : null,
+      secret: this.secret,
       reveal: null,
       night: this.nightStatus(),
     };
@@ -337,9 +361,20 @@ export class Game {
       startsAt: this.startsAt,
       endsAt: this.endsAt,
       twist: this.twist,
+      secret: this.secret ? { length: this.secret.word.length, foundBy: this.secret.foundBy } : null,
       night: this.nightRound > 0 ? { round: this.nightRound, of: this.nightLength } : null,
       players,
-      you: you ? { id: you.id, words: you.finds.map(({ word, points, boosted }) => ({ word, points, boosted })) } : null,
+      you: you
+        ? {
+            id: you.id,
+            words: you.finds.map(({ word, points, boosted, secret }) => ({
+              word,
+              points: points + (secret ? SECRET_BONUS : 0),
+              boosted,
+              secret,
+            })),
+          }
+        : null,
       results: this.results,
       settings: this.settings,
       joinUrl,

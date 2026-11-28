@@ -92,6 +92,14 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
     case "skip-reveal":
       game.skipReveal();
       return;
+    case "kick":
+      for (const [playerSocket, playerClient] of clients) {
+        if (playerClient.playerId !== message.playerId) continue;
+        playerClient.playerId = null;
+        send(playerSocket, { type: "kicked" });
+      }
+      game.kick(message.playerId);
+      return;
     case "start":
       game.start();
       return;

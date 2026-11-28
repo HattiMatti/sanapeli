@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { COUNTDOWN_MS, DEFAULT_SETTINGS, type GameSettings } from "../shared/rules.ts";
-import type { Twist } from "../shared/twists.ts";
+import { SECRET_BONUS, type Twist } from "../shared/twists.ts";
 import { Dictionary } from "./dictionary.ts";
 import { Game, cleanName, type Clock } from "./game.ts";
 
@@ -40,13 +40,13 @@ function fakeClock() {
   };
 }
 
-function setup(settings: GameSettings = CLASSIC, twist?: Twist | null) {
+function setup(settings: GameSettings = CLASSIC, twist?: Twist | null, secret?: string | null) {
   const time = fakeClock();
   const game = new Game(new Dictionary(["talo", "tali", "kissa", "kisu"]), () => {}, time.clock);
   game.join("a", "Aino");
   game.join("b", "Bertta");
   game.changeSettings(settings);
-  game.start(BOARD, twist);
+  game.start(BOARD, twist, secret);
   return { game, time };
 }
 
@@ -277,6 +277,36 @@ test("players pick an avatar and get ready in the lobby", () => {
   assert.equal(game.stateFor(null, "").players[0].ready, false, "ready resets when the round starts");
   game.setReady("a", true);
   assert.equal(game.players.get("a")!.ready, false, "no readying mid-round");
+});
+
+test("the first to find the secret word gets the bonus, even when it is shared", () => {
+  const { game, time } = setup(PARTY, null, "kissa");
+  assert.deepEqual(game.stateFor(null, "").secret, { length: 5, foundBy: null }, "only the length is public");
+  time.advance(COUNTDOWN_MS);
+  assert.deepEqual(game.submit("b", KISSA), { ok: true, word: "kissa", points: 5 + SECRET_BONUS, boosted: false, secret: true });
+  assert.deepEqual(game.submit("a", KISSA), { ok: true, word: "kissa", points: 5, boosted: false });
+  assert.equal(game.stateFor(null, "").secret!.foundBy!.name, "Bertta");
+  time.advance(ROUND_MS + 1_000);
+  const scores = Object.fromEntries(game.results!.players.map((player) => [player.name, player.score]));
+  assert.deepEqual(scores, { Aino: 1, Bertta: 1 + SECRET_BONUS });
+  assert.deepEqual(game.results!.secret, { word: "kissa", path: KISSA, foundBy: { id: "b", name: "Bertta", emoji: "" } });
+});
+
+test("classic rounds have no secret word", () => {
+  const { game } = setup(CLASSIC, null, "kissa");
+  assert.equal(game.stateFor(null, "").secret, null);
+});
+
+test("removed players disappear from the game and the results", () => {
+  const { game, time } = setup();
+  time.advance(COUNTDOWN_MS);
+  game.submit("a", TALO);
+  time.advance(ROUND_MS + 1_000);
+  game.kick("a");
+  assert.deepEqual([...game.players.keys()], ["b"]);
+  assert.deepEqual(game.results!.players.map((player) => player.id), ["b"]);
+  game.join("a", "Aino");
+  assert.equal(game.players.get("a")!.total, 0, "joining again starts from zero");
 });
 
 test("names are trimmed and limited", () => {

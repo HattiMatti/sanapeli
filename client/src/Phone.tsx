@@ -4,7 +4,7 @@ import { AVATAR_EMOJIS, wordFromPath, type GameSettings } from "../../shared/rul
 import { isRushOn } from "../../shared/twists.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, ModePicker, PlayerChips, Results, Timer, TwistBadge, modeLabel } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, ModePicker, PlayerChips, Results, SecretBadge, Timer, TwistBadge, modeLabel } from "./common.tsx";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
@@ -77,10 +77,11 @@ function useWakeLock(active: boolean) {
 interface NameFormProps {
   initialName: string;
   initialEmoji: string;
+  removed: boolean;
   onSubmit: (name: string, emoji: string) => void;
 }
 
-function NameForm({ initialName, initialEmoji, onSubmit }: NameFormProps) {
+function NameForm({ initialName, initialEmoji, removed, onSubmit }: NameFormProps) {
   const [name, setName] = useState(initialName);
   const [emoji, setEmoji] = useState(initialEmoji);
   function submit(event: FormEvent) {
@@ -90,6 +91,7 @@ function NameForm({ initialName, initialEmoji, onSubmit }: NameFormProps) {
   return (
     <main className="screen center">
       <h1 className="logo">Sanapeli</h1>
+      {removed && <p className="removed-notice">Sinut poistettiin pelistä. Voit liittyä uudelleen.</p>}
       <form className="name-form" onSubmit={submit}>
         <label htmlFor="name">Nimesi</label>
         <input id="name" value={name} maxLength={16} autoFocus autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
@@ -145,9 +147,16 @@ export function Phone() {
   const [name, setName] = useState(() => storageGet(NAME_KEY) ?? "");
   const [emoji, setEmoji] = useState(() => storageGet(EMOJI_KEY) ?? "");
   const [editingName, setEditingName] = useState(!name);
+  const [removed, setRemoved] = useState(false);
   const id = useMemo(playerId, []);
   const hello = name && !editingName ? ({ type: "join", playerId: id, name, emoji } as const) : null;
-  const { state, connected, feedback, clockOffset, send } = useGame(hello);
+  const { state, connected, feedback, clockOffset, kicked, send } = useGame(hello);
+  // Without a hello the socket closes, so a removed phone doesn't sneak back in on reconnect.
+  useEffect(() => {
+    if (kicked === 0) return;
+    setRemoved(true);
+    setEditingName(true);
+  }, [kicked]);
   const [path, setPath] = useState<number[]>([]);
 
   const playing = state?.phase === "playing";
@@ -169,7 +178,8 @@ export function Phone() {
     if (!feedback) return;
     setShowFeedback(true);
     const { result } = feedback;
-    if (result.ok) sounds.found(result.word.length);
+    if (result.ok && result.secret) sounds.fanfare();
+    else if (result.ok) sounds.found(result.word.length);
     else if (result.reason === "already-found") sounds.duplicate();
     else sounds.rejected();
     navigator.vibrate?.(result.ok ? 25 : [15, 40, 15]);
@@ -182,12 +192,14 @@ export function Phone() {
       <NameForm
         initialName={name}
         initialEmoji={emoji}
+        removed={removed}
         onSubmit={(newName, newEmoji) => {
           storageSet(NAME_KEY, newName);
           storageSet(EMOJI_KEY, newEmoji);
           setName(newName);
           setEmoji(newEmoji);
           setEditingName(false);
+          setRemoved(false);
         }}
       />
     );
@@ -286,7 +298,8 @@ export function Phone() {
     display = <span className="current">{wordFromPath(board, path).toUpperCase()}</span>;
   } else if (showFeedback && result) {
     display = result.ok ? (
-      <span className="good">
+      <span className={result.secret ? "good secret" : "good"}>
+        {result.secret && "🤫 SALAINEN SANA! "}
         {result.word.toUpperCase()} +{result.points}
         {result.boosted && " ★"}
       </span>
@@ -310,6 +323,7 @@ export function Phone() {
         </span>
       </header>
       {twist && <TwistBadge twist={twist} active={rushOn} />}
+      {state.secret && <SecretBadge length={state.secret.length} foundBy={state.secret.foundBy} />}
       <div className="word-display">{display}</div>
       <div className={`board-area ${beforeStart ? "waiting" : ""}`}>
         <Grid
@@ -326,7 +340,8 @@ export function Phone() {
       </div>
       <ul className="found">
         {[...words].reverse().map((word) => (
-          <li key={word.word} className={word.boosted ? "boosted" : ""}>
+          <li key={word.word} className={word.secret ? "secret" : word.boosted ? "boosted" : ""}>
+            {word.secret && "🤫 "}
             {word.word}
             <small>{word.points}</small>
           </li>

@@ -21,6 +21,18 @@ function goldenCell(board: Board, words: Set<string>, random: Random): number {
   return busiest > 0 ? uses.indexOf(busiest) : Math.floor(random() * board.length);
 }
 
+/** Secret words are this long when the board allows: hard to stumble on, still findable. */
+const SECRET_LENGTH = 6;
+const SECRET_LENGTH_SPREAD = 2;
+
+/** A hidden word for a party round, longer than the shortest allowed; null if the board has none. */
+export function pickSecret(words: Set<string>, minLength: number, random: Random = Math.random): string | null {
+  const longest = Math.max(0, ...[...words].map((word) => word.length));
+  const shortest = Math.max(minLength + 1, Math.min(SECRET_LENGTH, longest));
+  const candidates = [...words].filter((word) => word.length >= shortest && word.length <= shortest + SECRET_LENGTH_SPREAD);
+  return candidates.length > 0 ? pick(candidates.sort(), random) : null;
+}
+
 /** A twist for the next party round, never the same kind twice in a row. */
 export function pickTwist(
   board: Board,

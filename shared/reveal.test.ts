@@ -10,7 +10,7 @@ function player(id: string, score: number, total: number, words: string[]): Play
     emoji: "",
     score,
     total,
-    words: words.map((word) => ({ word, points: word.length, boosted: false, shared: false, path: [] })),
+    words: words.map((word) => ({ word, points: word.length, boosted: false, shared: false, secret: false, path: [] })),
   };
 }
 
@@ -26,6 +26,7 @@ function results(players: PlayerResult[], extra: Partial<RoundResults> = {}): Ro
     possibleCount: 0,
     twist: null,
     bestMissed: { word: "talossa", path: [0, 1, 2, 3, 4, 5, 6] },
+    secret: null,
     reveal: null,
     night: null,
     ...extra,
@@ -58,6 +59,15 @@ test("steps follow each other without gaps", () => {
   assert.equal(stepAt(steps, best.at + 10)!.elapsed, 10);
   assert.equal(stepAt(steps, revealDuration(round)), null);
   assert.equal(stepAt(steps, -1), null);
+});
+
+test("the secret word comes before the awards and is not shown twice", () => {
+  const players = [player("a", 9, 9, ["kissa"])];
+  const kinds = (round: RoundResults) => revealSteps(round).map(({ step }) => step.kind);
+  const found = { word: "kissat", path: [4, 5, 6, 7, 10, 11], foundBy: { id: "a", name: "a", emoji: "" } };
+  assert.deepEqual(kinds(results(players, { secret: found })), ["intro", "best", "secret", "award", "award", "missed", "ranking"]);
+  const unfound = { word: "talossa", path: [0, 1, 2, 3, 4, 5, 6], foundBy: null };
+  assert.deepEqual(kinds(results(players, { secret: unfound })), ["intro", "best", "secret", "award", "award", "ranking"]);
 });
 
 test("a round nobody played is a short show", () => {

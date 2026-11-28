@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import type { ClientMessage, GameState, NightStatus, PlayerResult, PlayerSummary, RoundResults } from "../../shared/protocol.ts";
 import { LETTER_MS, RANK_STEP_MS, revealSteps, stepAt, type RevealStep } from "../../shared/reveal.ts";
 import { COUNTDOWN_MS, findPath, type Board } from "../../shared/rules.ts";
-import { isRushOn, type Twist } from "../../shared/twists.ts";
+import { SECRET_BONUS, isRushOn, type Twist } from "../../shared/twists.ts";
 import { detectAnnouncements, newMemory, type Announcement } from "./announcements.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
@@ -15,6 +15,7 @@ import {
   Countdown,
   ModePicker,
   Results,
+  SecretBadge,
   TwistBadge,
   avatarColor,
   formatTime,
@@ -120,6 +121,8 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
   }
 
   const start = () => send({ type: "start" });
+  const remove = (player: { id: string; name: string }) =>
+    confirm(`Poistetaanko ${player.name} pelistä?`) && send({ type: "kick", playerId: player.id });
   const picker = <ModePicker settings={state.settings} onChange={(settings) => send({ type: "settings", settings })} />;
 
   if (state.phase === "lobby") {
@@ -139,7 +142,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
             ) : (
               <ul className="player-cards">
                 {state.players.map((player) => (
-                  <PlayerCard key={player.id} player={player} live={false} />
+                  <PlayerCard key={player.id} player={player} live={false} onRemove={() => remove(player)} />
                 ))}
               </ul>
             )}
@@ -180,7 +183,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
           </div>
         </header>
         <div className="host-columns">
-          <Results key={state.results.round} results={state.results} big />
+          <Results key={state.results.round} results={state.results} big onRemove={remove} />
           <aside>
             <section className="next-mode">
               <h3>Seuraava kierros</h3>
@@ -246,15 +249,23 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
               <TwistBadge twist={state.twist} active={rushOn} />
             </div>
           )}
+          {state.secret && <SecretBadge length={state.secret.length} foundBy={state.secret.foundBy} />}
         </div>
       </div>
-      <Announcements players={state.players} party twist={state.twist} />
+      <Announcements players={state.players} party twist={state.twist} secretFinderId={state.secret?.foundBy?.id ?? null} />
       {cards}
     </main>
   );
 }
 
-function PlayerCard({ player, leading = false, live = true }: { player: PlayerSummary; leading?: boolean; live?: boolean }) {
+interface PlayerCardProps {
+  player: PlayerSummary;
+  leading?: boolean;
+  live?: boolean;
+  onRemove?: () => void;
+}
+
+function PlayerCard({ player, leading = false, live = true, onRemove }: PlayerCardProps) {
   const previous = useRef(player.wordCount);
   const [bump, setBump] = useState(0);
   useEffect(() => {
@@ -264,6 +275,11 @@ function PlayerCard({ player, leading = false, live = true }: { player: PlayerSu
 
   return (
     <li className={`player-card ${player.connected ? "" : "offline"} ${leading ? "leading" : ""}`}>
+      {onRemove && (
+        <button className="remove-player" onClick={onRemove} aria-label={`Poista ${player.name}`} title="Poista pelaaja">
+          ✕
+        </button>
+      )}
       <Avatar player={player} />
       <div className="player-name">{player.name}</div>
       {!live && player.ready && <div className="ready-tag">✓ Valmis</div>}
@@ -290,20 +306,27 @@ const ANNOUNCEMENT_MS = 2_600;
 const MAX_WAITING = 2;
 
 /** Calls out finds by length only, so nobody can copy the word. Mounted with the round, so a reload stays quiet. */
-function Announcements({ players, party, twist }: { players: PlayerSummary[]; party: boolean; twist: Twist | null }) {
+interface AnnouncementsProps {
+  players: PlayerSummary[];
+  party: boolean;
+  twist: Twist | null;
+  secretFinderId?: string | null;
+}
+
+function Announcements({ players, party, twist, secretFinderId = null }: AnnouncementsProps) {
   const previous = useRef(players);
-  const memory = useRef(newMemory(players));
+  const memory = useRef(newMemory(players, secretFinderId));
   const [queue, setQueue] = useState<Announcement[]>([]);
 
   useEffect(() => {
-    const found = detectAnnouncements(previous.current, players, memory.current, Date.now(), { party, twist });
+    const found = detectAnnouncements(previous.current, players, memory.current, Date.now(), { party, twist, secretFinderId });
     previous.current = players;
     if (found.length === 0) return;
     setQueue((current) => {
       const all = [...current, ...found];
       return [all[0], ...all.slice(1).slice(-MAX_WAITING)];
     });
-  }, [players, party, twist]);
+  }, [players, party, twist, secretFinderId]);
 
   const head = queue[0];
   useEffect(() => {
@@ -361,7 +384,7 @@ function TimerRing({ remainingMs, totalMs, countdownMs, timeUp, rush = false }: 
 
 /** How far a step has got: letters traced so far, or ranking cards shown. */
 function beats(step: RevealStep, elapsed: number): number {
-  if (step.kind === "best" || step.kind === "missed") return Math.min(step.word.length, Math.floor(elapsed / LETTER_MS) + 1);
+  if (step.kind === "best" || step.kind === "missed" || step.kind === "secret") return Math.min(step.word.length, Math.floor(elapsed / LETTER_MS) + 1);
   if (step.kind === "ranking") return Math.min(step.players.length, Math.floor(elapsed / RANK_STEP_MS) + 1);
   return 0;
 }
@@ -385,9 +408,11 @@ function useRevealSounds(current: ReturnType<typeof stepAt>) {
     if (step.kind === "ranking") {
       if (count === step.players.length) sounds.results();
       else sounds.join();
-    } else if (step.kind === "best" || step.kind === "missed") {
+    } else if (step.kind === "best" || step.kind === "missed" || step.kind === "secret") {
       sounds.letter(count - 1);
-      const done = step.kind === "missed" ? sounds.groan : () => sounds.found(step.word.length);
+      let done = () => sounds.found(step.word.length);
+      if (step.kind === "missed" || (step.kind === "secret" && !step.foundBy)) done = sounds.groan;
+      else if (step.kind === "secret") done = sounds.fanfare;
       if (count === step.word.length) setTimeout(done, 250);
     }
   });
@@ -440,6 +465,26 @@ function RevealShow({ results, board, now, onSkip }: RevealShowProps) {
               {best.shared && <span className="muted"> · joku muukin löysi</span>}
             </div>
           )}
+        </>
+      );
+      break;
+    }
+    case "secret": {
+      trace = step.path.slice(0, count);
+      const done = count === step.word.length;
+      panel = (
+        <>
+          <p className="reveal-kicker">🤫 Salainen sana</p>
+          <div className={`reveal-word ${step.foundBy ? "secret-word" : "missed-word"}`}>{step.word.slice(0, count).toUpperCase()}</div>
+          {done && step.foundBy && (
+            <div className="reveal-player">
+              <Avatar player={step.foundBy} />
+              <span>
+                {step.foundBy.name} löysi sen! <span className="reveal-points">+{SECRET_BONUS}</span>
+              </span>
+            </div>
+          )}
+          {done && !step.foundBy && <div className="reveal-points muted">Kukaan ei löytänyt</div>}
         </>
       );
       break;

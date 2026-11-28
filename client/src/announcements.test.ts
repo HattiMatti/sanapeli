@@ -50,8 +50,17 @@ test("twist bonuses are called out", () => {
   assert.deepEqual(texts(found), ["Aino käytti kultaista kirjainta! ★"]);
 });
 
+test("the secret word's finder is announced once", () => {
+  const before = [player("Aino", 1)];
+  const memory = newMemory(before);
+  const after = [player("Aino", 2, 6)];
+  const round = { ...PARTY, secretFinderId: "Aino" };
+  assert.deepEqual(texts(detectAnnouncements(before, after, memory, 0, round)), ["Aino löysi salaisen sanan! 🤫 +10"]);
+  assert.deepEqual(detectAnnouncements(after, after, memory, 1_000, round), []);
+});
+
 test("a reloaded host doesn't announce what already happened", () => {
   const players = [player("Aino", 5), player("Bertta", 2)];
-  const memory = newMemory(players);
-  assert.deepEqual(detectAnnouncements(players, players, memory, 0, PARTY), []);
+  const memory = newMemory(players, "Bertta");
+  assert.deepEqual(detectAnnouncements(players, players, memory, 0, { ...PARTY, secretFinderId: "Bertta" }), []);
 });

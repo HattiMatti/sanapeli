@@ -1126,6 +1126,68 @@ a {
 .word-list li.boosted {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+.found li.secret,
+.word-list li.secret {
+  box-shadow: inset 0 0 0 2px var(--good);
+}
+
+/* Secret word */
+
+.twist-badge.secret-badge {
+  box-shadow: inset 0 0 0 2px var(--muted);
+}
+.twist-badge.secret-badge.found {
+  box-shadow: inset 0 0 0 2px var(--good);
+  animation: pop 500ms ease-out;
+}
+.word-display .good.secret {
+  font-size: 1.3rem;
+}
+.reveal-word.secret-word {
+  color: var(--good);
+}
+
+/* Removing players */
+
+.remove-player {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 0.85rem;
+  opacity: 0.35;
+  transition: opacity 150ms;
+}
+.player-card:hover .remove-player,
+.ranking > li:hover .remove-player,
+.remove-player:focus-visible {
+  opacity: 1;
+}
+.remove-player:hover {
+  background: var(--bad);
+  color: var(--text);
+}
+.ranking > li {
+  position: relative;
+}
+.ranking > li .remove-player {
+  top: 10px;
+  right: 10px;
+  opacity: 0;
+}
+.removed-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--meh);
+  text-align: center;
+}
 .bump.boosted i {
   background: var(--accent);
 }

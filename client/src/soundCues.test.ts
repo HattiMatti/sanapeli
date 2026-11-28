@@ -20,6 +20,7 @@ function state(phase: GameState["phase"], players: PlayerSummary[], round = 1, e
     startsAt: STARTS_AT,
     endsAt: ENDS_AT,
     twist: null,
+    secret: null,
     night: null,
     players,
     you: null,
@@ -72,6 +73,10 @@ test("a long find gets a fanfare instead of the plain word sound", () => {
   const long = snapshot(state("playing", [player("a", 2), player("b", 2, 9)]), STARTS_AT + 60_200);
   assert.deepEqual(soundCues(before, short), ["word"]);
   assert.deepEqual(soundCues(before, long), ["found9"]);
+
+  const secret = { secret: { length: 9, foundBy: { id: "b", name: "b", emoji: "" } } };
+  const secretFound = snapshot(state("playing", [player("a", 2), player("b", 2, 9)], 1, secret), STARTS_AT + 60_200);
+  assert.deepEqual(soundCues(before, secretFound), ["fanfare"], "the secret word gets its own fanfare");
 });
 
 test("party rounds add a drumroll and a rush alarm, and leave the results to the show", () => {

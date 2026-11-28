@@ -12,6 +12,7 @@ export type SoundCue =
   | "go"
   | "word"
   | "rush"
+  | "fanfare"
   | "timeUp"
   | `tick${number}`
   | `found${number}`;
@@ -24,6 +25,7 @@ export interface SoundSnapshot {
   party: boolean;
   beforeStart: boolean;
   rush: boolean;
+  secretFound: boolean;
   ended: boolean;
   second: number;
 }
@@ -52,6 +54,7 @@ export function snapshot(state: GameState, now: number): SoundSnapshot {
     party: state.settings.style === "party",
     beforeStart,
     rush: playing && isRushOn(state.twist, now, state.endsAt),
+    secretFound: playing && !!state.secret?.foundBy,
     ended: playing && now >= state.endsAt,
     second: playing ? Math.ceil(((beforeStart ? state.startsAt : state.endsAt) - now) / 1000) : 0,
   };
@@ -75,7 +78,8 @@ export function soundCues(previous: SoundSnapshot, current: SoundSnapshot): Soun
   if (newRound) return cues;
   if (previous.beforeStart) cues.push("go");
   const longest = Math.max(0, ...newFinds(previous.players, current.players).map((find) => find.length));
-  if (longest >= BIG_FIND_LENGTH) cues.push(`found${longest}`);
+  if (current.secretFound && !previous.secretFound) cues.push("fanfare");
+  else if (longest >= BIG_FIND_LENGTH) cues.push(`found${longest}`);
   else if (current.wordCount > previous.wordCount) cues.push("word");
   if (current.rush && !previous.rush) cues.push("rush");
   if (current.ended && !previous.ended) cues.push("timeUp");

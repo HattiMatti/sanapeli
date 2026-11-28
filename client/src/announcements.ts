@@ -1,5 +1,5 @@
 import type { PlayerSummary } from "../../shared/protocol.ts";
-import { LETTER_BONUS, type Twist } from "../../shared/twists.ts";
+import { LETTER_BONUS, SECRET_BONUS, type Twist } from "../../shared/twists.ts";
 import { BIG_FIND_LENGTH, newFinds } from "./soundCues.ts";
 
 export const STREAK_FINDS = 3;
@@ -19,6 +19,7 @@ export interface AnnouncementMemory {
   findTimes: Map<string, number[]>;
   leaderId: string | null;
   anyFound: boolean;
+  secretFound: boolean;
   nextKey: number;
 }
 
@@ -28,13 +29,20 @@ function soleLeader(players: PlayerSummary[]): PlayerSummary | null {
   return top > 0 && leaders.length === 1 ? leaders[0] : null;
 }
 
-export function newMemory(players: PlayerSummary[]): AnnouncementMemory {
+export function newMemory(players: PlayerSummary[], secretFinderId: string | null = null): AnnouncementMemory {
   return {
     findTimes: new Map(),
     leaderId: soleLeader(players)?.id ?? null,
     anyFound: players.some((player) => player.wordCount > 0),
+    secretFound: secretFinderId !== null,
     nextKey: 1,
   };
+}
+
+interface RoundInfo {
+  party: boolean;
+  twist: Twist | null;
+  secretFinderId?: string | null;
 }
 
 /** Long finds are called out in every style; the rest only in party rounds. */
@@ -43,10 +51,16 @@ export function detectAnnouncements(
   current: PlayerSummary[],
   memory: AnnouncementMemory,
   now: number,
-  { party, twist }: { party: boolean; twist: Twist | null },
+  { party, twist, secretFinderId = null }: RoundInfo,
 ): Announcement[] {
   const found: Announcement[] = [];
   const announce = (player: PlayerSummary, text: string) => found.push({ key: memory.nextKey++, player, text });
+
+  const secretFinder = current.find((player) => player.id === secretFinderId);
+  if (secretFinder && !memory.secretFound) {
+    memory.secretFound = true;
+    announce(secretFinder, `löysi salaisen sanan! 🤫 +${SECRET_BONUS}`);
+  }
 
   for (const { player, length } of newFinds(previous, current)) {
     if (party && !memory.anyFound) announce(player, "löysi kierroksen ensimmäisen sanan!");

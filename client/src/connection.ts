@@ -18,6 +18,8 @@ export function useGame(hello: ClientMessage | null) {
   const [connected, setConnected] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [clockOffset, setClockOffset] = useState(0);
+  /** Counts "kicked" messages, so every removal is a new value to react to. */
+  const [kicked, setKicked] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
   const helloRef = useRef(hello);
   helloRef.current = hello;
@@ -57,6 +59,8 @@ export function useGame(hello: ClientMessage | null) {
           setState({ ...message.state, settings: { ...DEFAULT_SETTINGS, ...message.state.settings } });
         } else if (message.type === "submitted") {
           setFeedback((previous) => ({ result: message.result, id: (previous?.id ?? 0) + 1 }));
+        } else if (message.type === "kicked") {
+          setKicked((count) => count + 1);
         }
       };
       socket.onclose = () => {
@@ -91,7 +95,7 @@ export function useGame(hello: ClientMessage | null) {
     if (helloRef.current) send(helloRef.current);
   }, [helloKey, send]);
 
-  return { state, connected, feedback, clockOffset, send };
+  return { state, connected, feedback, clockOffset, kicked, send };
 }
 
 /** Whether server time is still before `at`; re-renders once when that changes. */

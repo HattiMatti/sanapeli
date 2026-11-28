@@ -1,8 +1,9 @@
-import type { PlayerResult, RoundResults } from "./protocol.ts";
+import type { PlayerResult, RoundResults, SecretFinder } from "./protocol.ts";
 
 export type RevealStep =
   | { kind: "intro" }
   | { kind: "best"; player: PlayerResult; word: string; path: number[]; points: number }
+  | { kind: "secret"; word: string; path: number[]; foundBy: SecretFinder | null }
   | { kind: "award"; award: "mostWords" | "longestWord" }
   | { kind: "missed"; word: string; path: number[] }
   | { kind: "ranking"; players: PlayerResult[] }
@@ -18,6 +19,7 @@ export interface TimedStep {
 const INTRO_MS = 2_000;
 export const LETTER_MS = 220;
 const BEST_HOLD_MS = 1_600;
+const SECRET_HOLD_MS = 2_600;
 const AWARD_MS = 2_800;
 const MISSED_HOLD_MS = 2_400;
 export const RANK_STEP_MS = 700;
@@ -44,9 +46,12 @@ export function revealSteps(results: RoundResults): TimedStep[] {
       ms: best.word.length * LETTER_MS + BEST_HOLD_MS,
     });
   }
+  const { secret } = results;
+  if (secret) steps.push({ step: { kind: "secret", ...secret }, ms: secret.word.length * LETTER_MS + SECRET_HOLD_MS });
   if (results.awards.mostWords) steps.push({ step: { kind: "award", award: "mostWords" }, ms: AWARD_MS });
   if (results.awards.longestWord) steps.push({ step: { kind: "award", award: "longestWord" }, ms: AWARD_MS });
-  if (results.bestMissed) {
+  // An unfound secret word was already shown as nobody's find.
+  if (results.bestMissed && results.bestMissed.word !== secret?.word) {
     steps.push({ step: { kind: "missed", ...results.bestMissed }, ms: results.bestMissed.word.length * LETTER_MS + MISSED_HOLD_MS });
   }
   if (results.players.length > 0) {

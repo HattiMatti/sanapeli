@@ -9,7 +9,7 @@ import {
   STYLES,
   type GameSettings,
 } from "../../shared/rules.ts";
-import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, type Twist } from "../../shared/twists.ts";
+import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, SECRET_BONUS, type Twist } from "../../shared/twists.ts";
 
 export function minutesLabel(seconds: number): string {
   return `${seconds / 60} min`;
@@ -49,6 +49,22 @@ export function TwistBadge({ twist, active = false }: { twist: Twist; active?: b
       <span className="twist-icon">{icon}</span>
       <span>
         <strong>{active ? "TUPLAPISTEET NYT!" : title}</strong>
+        <span className="twist-detail">{detail}</span>
+      </span>
+    </div>
+  );
+}
+
+/** During play only the secret word's length is known; afterwards `word` reveals it. */
+export function SecretBadge({ length, word, foundBy }: { length: number; word?: string; foundBy: { name: string } | null }) {
+  let detail = `${length} kirjainta – ensimmäinen löytäjä saa +${SECRET_BONUS}`;
+  if (word) detail = foundBy ? `${word.toUpperCase()} – löysi ${foundBy.name} (+${SECRET_BONUS})` : `${word.toUpperCase()} – kukaan ei löytänyt`;
+  else if (foundBy) detail = `Löytyi! ${foundBy.name} sai +${SECRET_BONUS}`;
+  return (
+    <div className={`twist-badge secret-badge ${foundBy ? "found" : ""}`}>
+      <span className="twist-icon">🤫</span>
+      <span>
+        <strong>Salainen sana</strong>
         <span className="twist-detail">{detail}</span>
       </span>
     </div>
@@ -171,12 +187,22 @@ export function Awards({ awards, youId, only }: { awards: RoundAwards; youId?: s
   );
 }
 
-export function Results({ results, youId, big = false }: { results: RoundResults; youId?: string; big?: boolean }) {
+interface ResultsProps {
+  results: RoundResults;
+  youId?: string;
+  big?: boolean;
+  /** Shows a remove button on each player, for the host. */
+  onRemove?: (player: { id: string; name: string }) => void;
+}
+
+export function Results({ results, youId, big = false, onRemove }: ResultsProps) {
   const [openId, setOpenId] = useState<string | null>(youId ?? results.players[0]?.id ?? null);
+  const { secret } = results;
   return (
     <div className={`results ${big ? "big" : ""}`}>
       {results.night && <NightBanner night={results.night} />}
       {results.twist && <TwistBadge twist={results.twist} />}
+      {secret && <SecretBadge length={secret.word.length} word={secret.word} foundBy={secret.foundBy} />}
       {results.awards && <Awards awards={results.awards} youId={youId} />}
       <ol className="ranking">
         {rankingOrder(results).map((player, index) => {
@@ -189,15 +215,29 @@ export function Results({ results, youId, big = false }: { results: RoundResults
                 <span className="round-score">+{player.score}</span>
                 <span className="total">{player.total} p</span>
               </button>
+              {onRemove && (
+                <button className="remove-player" onClick={() => onRemove(player)} aria-label={`Poista ${player.name}`} title="Poista pelaaja">
+                  ✕
+                </button>
+              )}
               {open && (
                 <ul className="word-list">
                   {player.words.length === 0 && <li className="muted">Ei sanoja</li>}
                   {player.words.map((word) => (
                     <li
                       key={word.word}
-                      className={word.shared ? "shared" : word.boosted ? "boosted" : ""}
-                      title={word.shared ? "Joku muukin löysi" : word.boosted ? "Erikoisuuden bonus" : undefined}
+                      className={word.secret ? "secret" : word.shared ? "shared" : word.boosted ? "boosted" : ""}
+                      title={
+                        word.secret
+                          ? "Salainen sana"
+                          : word.shared
+                            ? "Joku muukin löysi"
+                            : word.boosted
+                              ? "Erikoisuuden bonus"
+                              : undefined
+                      }
                     >
+                      {word.secret && "🤫 "}
                       {word.word}
                       <small>{word.points}</small>
                     </li>

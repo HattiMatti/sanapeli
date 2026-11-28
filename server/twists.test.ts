@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickTwist } from "./twists.ts";
+import { pickSecret, pickTwist } from "./twists.ts";
 
 const BOARD = "talokissuuauuuuu".split("");
 const WORDS = new Set(["talo", "tali", "kissa", "kisu"]);
@@ -20,6 +20,14 @@ test("each kind of twist fits the board", () => {
   const golden = pickTwist(BOARD, WORDS, 180_000, "rush", always(0));
   assert.equal(golden.type, "golden");
   assert.ok(golden.type === "golden" && [0, 1, 2, 3, 4, 5, 6, 7, 9, 10].includes(golden.cell), "on a cell some word uses");
+});
+
+test("the secret word is long but not the longest possible", () => {
+  const words = new Set(["talo", "kissa", "kissat", "kissoja", "kissalaan", "talossanikin"]);
+  for (const random of [0, 0.5, 0.99]) assert.ok(["kissat", "kissoja"].includes(pickSecret(words, 3, () => random)!));
+  assert.equal(pickSecret(new Set(["talo", "kissa"]), 3, () => 0), "kissa", "small boards use their longest words");
+  assert.equal(pickSecret(new Set(["talo", "kissa"]), 5, () => 0), null, "longer than the shortest allowed");
+  assert.equal(pickSecret(new Set(), 3), null);
 });
 
 test("a board without words falls back to a golden tile", () => {

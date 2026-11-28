@@ -11,6 +11,8 @@ export type TwistType = Twist["type"];
 export const GOLDEN_MULTIPLIER = 2;
 export const RUSH_MULTIPLIER = 2;
 export const LETTER_BONUS = 3;
+/** The first player to find a party round's secret word gets this on top of the word's points. */
+export const SECRET_BONUS = 10;
 
 /** The rush covers the end of the round: the last quarter, at most 30 seconds. */
 export function rushMs(roundMs: number): number {
