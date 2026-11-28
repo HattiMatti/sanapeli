@@ -52,7 +52,7 @@ test("no submissions during the countdown", () => {
 test("submissions are validated", () => {
   const { game, time } = setup();
   time.advance(COUNTDOWN_MS);
-  assert.deepEqual(game.submit("a", TALO), { ok: true, word: "talo", points: 1 });
+  assert.deepEqual(game.submit("a", TALO), { ok: true, word: "talo", points: 4 });
   assert.equal(game.submit("a", TALO).ok, false);
   assert.deepEqual(game.submit("a", [0, 1]), { ok: false, word: "ta", reason: "too-short" });
   assert.deepEqual(game.submit("a", [0, 2]), { ok: false, word: "", reason: "invalid-path" });
@@ -72,10 +72,10 @@ test("shared words score one point and totals carry over", () => {
 
   assert.equal(game.phase, "results");
   const byName = new Map(game.results!.players.map((player) => [player.name, player]));
-  assert.equal(byName.get("Bertta")!.score, 3);
+  assert.equal(byName.get("Bertta")!.score, 9);
   assert.deepEqual(
     byName.get("Aino")!.words.map((word) => [word.word, word.points, word.shared]),
-    [["kissa", 1, true], ["talo", 1, false]],
+    [["talo", 4, false], ["kissa", 1, true]],
   );
   assert.equal(game.submit("a", KISU).ok, false);
   assert.deepEqual(game.results!.awards, {
@@ -90,7 +90,7 @@ test("shared words score one point and totals carry over", () => {
   });
 
   game.start(BOARD);
-  assert.equal(game.players.get("a")!.total, 2);
+  assert.equal(game.players.get("a")!.total, 5);
   assert.equal(game.players.get("a")!.words.length, 0);
 });
 
