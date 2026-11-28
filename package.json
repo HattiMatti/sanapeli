@@ -10,7 +10,7 @@
     "dev": "node --watch-path=server --watch-path=shared server/index.ts",
     "build": "vite build",
     "words": "node scripts/build-words.ts",
-    "test": "node --test \"server/**/*.test.ts\" \"shared/**/*.test.ts\"",
+    "test": "node --test \"server/**/*.test.ts\" \"shared/**/*.test.ts\" \"client/**/*.test.ts\"",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

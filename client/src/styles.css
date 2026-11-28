@@ -614,6 +614,25 @@ a {
   font-size: 0.95rem;
   color: var(--muted);
 }
+.sound-controls {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sound-controls button {
+  font-size: 0.9rem;
+  padding: 0.5em 0.9em;
+}
+.sound-hint {
+  color: var(--accent);
+  font-size: 0.9rem;
+  animation: pulse 2s infinite;
+}
+
 .crowded .timer-ring {
   width: min(30dvh, 50vw);
 }

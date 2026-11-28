@@ -94,5 +94,5 @@ export function useServerNow(clockOffset: number, active: boolean, intervalMs = 
     const timer = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(timer);
   }, [active, intervalMs]);
-  return now + clockOffset;
+  return (active ? Date.now() : now) + clockOffset;
 }

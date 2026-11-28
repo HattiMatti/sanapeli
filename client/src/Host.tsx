@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import type { PlayerSummary } from "../../shared/protocol.ts";
+import type { ClientMessage, GameState, PlayerSummary } from "../../shared/protocol.ts";
 import { ROUND_MS } from "../../shared/rules.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
 import { Attribution, ConnectionBanner, Countdown, Results, formatTime } from "./common.tsx";
+import { snapshot, soundCues, type SoundCue, type SoundSnapshot } from "./soundCues.ts";
+import { sounds, useSoundControls } from "./sounds.ts";
 
 function useQrCode(text: string | undefined): string | null {
   const [svg, setSvg] = useState<string | null>(null);
@@ -25,11 +27,55 @@ function JoinCode({ url, small = false }: { url: string; small?: boolean }) {
   );
 }
 
+/** Plays a sound when something changes since the previous render; never for the state found on page load. */
+function useHostSounds(state: GameState | null, now: number) {
+  const previousRef = useRef<SoundSnapshot | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    const current = snapshot(state, now);
+    const previous = previousRef.current;
+    previousRef.current = current;
+    if (!previous) return;
+    for (const cue of soundCues(previous, current)) {
+      if (cue.startsWith("tick")) sounds.tick(Number(cue.slice(4)));
+      else sounds[cue as Exclude<SoundCue, `tick${number}`>]();
+    }
+  });
+}
+
+function SoundButton({ unlocked, muted, toggleMuted }: ReturnType<typeof useSoundControls>) {
+  return (
+    <div className="sound-controls">
+      {!unlocked && !muted && <span className="sound-hint">Napsauta ruutua, niin äänet kuuluvat</span>}
+      <button className="secondary" onClick={toggleMuted} aria-label={muted ? "Äänet pois" : "Äänet päällä"}>
+        {muted ? "Äänet: pois" : "Äänet: päällä"}
+      </button>
+    </div>
+  );
+}
+
 export function Host() {
   const { state, connected, clockOffset, send } = useGame({ type: "watch" });
-  const playing = state?.phase === "playing";
-  const now = useServerNow(clockOffset, playing);
+  const now = useServerNow(clockOffset, state?.phase === "playing");
+  const soundControls = useSoundControls();
+  useHostSounds(state, now);
 
+  return (
+    <>
+      <HostScreen state={state} connected={connected} now={now} send={send} />
+      <SoundButton {...soundControls} />
+    </>
+  );
+}
+
+interface HostScreenProps {
+  state: GameState | null;
+  connected: boolean;
+  now: number;
+  send: (message: ClientMessage) => void;
+}
+
+function HostScreen({ state, connected, now, send }: HostScreenProps) {
   if (!state) {
     return (
       <main className="screen center host">
