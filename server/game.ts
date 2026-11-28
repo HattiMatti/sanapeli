@@ -15,6 +15,8 @@ import type { Dictionary } from "./dictionary.ts";
 const LATE_GRACE_MS = 750;
 const MAX_NAME_LENGTH = 16;
 const MISSED_WORDS_SHOWN = 30;
+/** A word more than one player found scores this instead of its length points. */
+const SHARED_WORD_POINTS = 1;
 
 export interface Clock {
   now(): number;
@@ -135,7 +137,7 @@ export class Game {
       const words = player.words
         .map((word) => {
           const shared = (finders.get(word) ?? 0) > 1;
-          return { word, shared, points: shared ? 0 : scoreWord(word) };
+          return { word, shared, points: shared ? SHARED_WORD_POINTS : scoreWord(word) };
         })
         .sort((a, b) => b.points - a.points || b.word.length - a.word.length || a.word.localeCompare(b.word, "fi"));
       const score = words.reduce((sum, word) => sum + word.points, 0);

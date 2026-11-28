@@ -59,12 +59,12 @@ test("submissions are validated", () => {
   assert.deepEqual(game.submit("a", [1, 2, 3]), { ok: false, word: "alo", reason: "not-a-word" });
 });
 
-test("shared words score zero and totals carry over", () => {
+test("shared words score one point and totals carry over", () => {
   const { game, time } = setup();
   time.advance(COUNTDOWN_MS);
   game.submit("a", TALO);
   game.submit("a", KISSA);
-  game.submit("b", TALO);
+  game.submit("b", KISSA);
   game.submit("b", TALI);
   time.advance(ROUND_MS);
   assert.equal(game.submit("b", KISU).ok, true, "accepted within the late grace period");
@@ -72,15 +72,21 @@ test("shared words score zero and totals carry over", () => {
 
   assert.equal(game.phase, "results");
   const byName = new Map(game.results!.players.map((player) => [player.name, player]));
-  assert.equal(byName.get("Bertta")!.score, 2);
+  assert.equal(byName.get("Bertta")!.score, 3);
   assert.deepEqual(
     byName.get("Aino")!.words.map((word) => [word.word, word.points, word.shared]),
-    [["kissa", 2, false], ["talo", 0, true]],
+    [["kissa", 1, true], ["talo", 1, false]],
   );
   assert.equal(game.submit("a", KISU).ok, false);
   assert.deepEqual(game.results!.awards, {
     mostWords: { count: 3, winners: [{ id: "b", name: "Bertta" }] },
-    longestWord: { length: 5, winners: [{ id: "a", name: "Aino", word: "kissa" }] },
+    longestWord: {
+      length: 5,
+      winners: [
+        { id: "a", name: "Aino", word: "kissa" },
+        { id: "b", name: "Bertta", word: "kissa" },
+      ],
+    },
   });
 
   game.start(BOARD);

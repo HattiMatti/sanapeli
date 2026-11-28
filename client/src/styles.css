@@ -381,8 +381,9 @@ a {
   font-weight: 700;
 }
 .word-list li.shared {
-  text-decoration: line-through;
-  opacity: 0.55;
+  background: transparent;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
 }
 .word-list li.shared small {
   color: var(--muted);
