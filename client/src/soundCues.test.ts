@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GameState, PlayerSummary } from "../../shared/protocol.ts";
-import { COUNTDOWN_MS, ROUND_MS } from "../../shared/rules.ts";
+import { COUNTDOWN_MS, DEFAULT_SETTINGS, ROUND_MS } from "../../shared/rules.ts";
 import { snapshot, soundCues, type SoundCue } from "./soundCues.ts";
 
 const START = 1_000_000;
@@ -13,7 +13,18 @@ function player(id: string, wordCount = 0): PlayerSummary {
 }
 
 function state(phase: GameState["phase"], players: PlayerSummary[], round = 1): GameState {
-  return { phase, round, board: null, startsAt: STARTS_AT, endsAt: ENDS_AT, players, you: null, results: null, joinUrl: "" };
+  return {
+    phase,
+    round,
+    board: null,
+    startsAt: STARTS_AT,
+    endsAt: ENDS_AT,
+    players,
+    you: null,
+    results: null,
+    settings: DEFAULT_SETTINGS,
+    joinUrl: "",
+  };
 }
 
 /** Renders the host every 200 ms like the real screen and collects cues with their time. */

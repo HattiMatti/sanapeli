@@ -1,34 +1,57 @@
-export const BOARD_SIZE = 4;
-export const CELL_COUNT = BOARD_SIZE * BOARD_SIZE;
-export const MIN_WORD_LENGTH = 3;
-export const MAX_WORD_LENGTH = CELL_COUNT;
+export const BOARD_SIZES = [4, 5, 6] as const;
+export const MIN_LENGTH_OPTIONS = [3, 4, 5] as const;
+export type BoardSize = (typeof BOARD_SIZES)[number];
+export type MinLength = (typeof MIN_LENGTH_OPTIONS)[number];
+
+/** The game mode, chosen between rounds. */
+export interface GameSettings {
+  size: BoardSize;
+  minLength: MinLength;
+}
+
+export const DEFAULT_SETTINGS: GameSettings = { size: 4, minLength: 3 };
+
+/** The shortest word any mode allows; the word list and swipe input use this. */
+export const MIN_WORD_LENGTH: number = MIN_LENGTH_OPTIONS[0];
+export const MAX_WORD_LENGTH = 36;
 export const ROUND_MS = 180_000;
 export const COUNTDOWN_MS = 3_000;
 
-/** Letters in row-major order, lowercase. */
+/** Letters in row-major order, lowercase. Always square. */
 export type Board = string[];
 
-export function isAdjacent(a: number, b: number): boolean {
-  const rowDiff = Math.abs(Math.floor(a / BOARD_SIZE) - Math.floor(b / BOARD_SIZE));
-  const colDiff = Math.abs((a % BOARD_SIZE) - (b % BOARD_SIZE));
+export function boardSize(board: Board): number {
+  return Math.round(Math.sqrt(board.length));
+}
+
+export function isValidSettings(settings: unknown): settings is GameSettings {
+  if (!settings || typeof settings !== "object") return false;
+  const { size, minLength } = settings as Record<string, unknown>;
+  return (BOARD_SIZES as readonly unknown[]).includes(size) && (MIN_LENGTH_OPTIONS as readonly unknown[]).includes(minLength);
+}
+
+export function isAdjacent(a: number, b: number, size: number): boolean {
+  const rowDiff = Math.abs(Math.floor(a / size) - Math.floor(b / size));
+  const colDiff = Math.abs((a % size) - (b % size));
   return a !== b && rowDiff <= 1 && colDiff <= 1;
 }
 
-export function neighbors(cell: number): number[] {
+export function neighbors(cell: number, size: number): number[] {
   const result: number[] = [];
-  for (let other = 0; other < CELL_COUNT; other++) {
-    if (isAdjacent(cell, other)) result.push(other);
+  for (let other = 0; other < size * size; other++) {
+    if (isAdjacent(cell, other, size)) result.push(other);
   }
   return result;
 }
 
-export function isValidPath(path: unknown): path is number[] {
-  if (!Array.isArray(path) || path.length === 0 || path.length > CELL_COUNT) return false;
+export function isValidPath(path: unknown, size: number): path is number[] {
+  const cellCount = size * size;
+  if (!Array.isArray(path) || path.length === 0 || path.length > cellCount) return false;
   const seen = new Set<number>();
   for (let i = 0; i < path.length; i++) {
     const cell = path[i];
-    if (!Number.isInteger(cell) || cell < 0 || cell >= CELL_COUNT || seen.has(cell)) return false;
-    if (i > 0 && !isAdjacent(path[i - 1], cell)) return false;
+    if (!Number.isInteger(cell) || cell < 0 || cell >= cellCount || seen.has(cell)) return false;
+    if (i > 0 && !isAdjacent(path[i - 1], cell, size)) return false;
     seen.add(cell);
   }
   return true;

@@ -94,6 +94,34 @@ test("shared words score one point and totals carry over", () => {
   assert.equal(game.players.get("a")!.words.length, 0);
 });
 
+test("settings change only between rounds and set the minimum word length", () => {
+  const time = fakeClock();
+  const game = new Game(new Dictionary(["talo", "tali", "kissa", "kisu", "tai"]), () => {}, time.clock);
+  game.join("a", "Aino");
+
+  game.changeSettings({ size: 5, minLength: 5 });
+  assert.deepEqual(game.settings, { size: 5, minLength: 5 });
+  game.changeSettings({ size: 7, minLength: 5 });
+  assert.deepEqual(game.settings, { size: 5, minLength: 5 }, "invalid modes are ignored");
+
+  game.changeSettings({ size: 4, minLength: 4 });
+  game.start(BOARD);
+  game.changeSettings({ size: 6, minLength: 3 });
+  assert.deepEqual(game.settings, { size: 4, minLength: 4 }, "no changes during a round");
+
+  time.advance(COUNTDOWN_MS);
+  assert.deepEqual(game.submit("a", [0, 1, 5]), { ok: false, word: "tai", reason: "too-short" });
+  assert.equal(game.submit("a", TALO).ok, true);
+});
+
+test("generated boards follow the chosen size", () => {
+  const game = new Game(new Dictionary(["talo"]), () => {}, fakeClock().clock);
+  game.changeSettings({ size: 6, minLength: 3 });
+  game.start();
+  assert.equal(game.board!.length, 36);
+  assert.equal(game.stateFor(null, "").settings.size, 6);
+});
+
 test("tied players share awards; no words means no awards", () => {
   const { game, time } = setup();
   time.advance(COUNTDOWN_MS);

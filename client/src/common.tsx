@@ -1,5 +1,10 @@
 import { useState } from "react";
 import type { PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
+import type { GameSettings } from "../../shared/rules.ts";
+
+export function modeLabel({ size, minLength }: GameSettings): string {
+  return `${size}×${size} · lyhin sana ${minLength} kirjainta`;
+}
 
 export function formatTime(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));

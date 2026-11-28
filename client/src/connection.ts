@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, GameState, ServerMessage, SubmitResult } from "../../shared/protocol.ts";
+import { DEFAULT_SETTINGS } from "../../shared/rules.ts";
 
 const MAX_RETRY_MS = 4_000;
 
@@ -53,7 +54,7 @@ export function useGame(hello: ClientMessage | null) {
             return;
           }
           setClockOffset(message.serverNow - Date.now());
-          setState(message.state);
+          setState({ ...message.state, settings: message.state.settings ?? DEFAULT_SETTINGS });
         } else if (message.type === "submitted") {
           setFeedback((previous) => ({ result: message.result, id: (previous?.id ?? 0) + 1 }));
         }

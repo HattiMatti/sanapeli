@@ -3,7 +3,8 @@ import QRCode from "qrcode";
 import type { ClientMessage, GameState, PlayerSummary } from "../../shared/protocol.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, Results, formatTime } from "./common.tsx";
+import { BOARD_SIZES, MIN_LENGTH_OPTIONS, type GameSettings } from "../../shared/rules.ts";
+import { Attribution, ConnectionBanner, Countdown, Results, formatTime, modeLabel } from "./common.tsx";
 import { snapshot, soundCues, type SoundCue, type SoundSnapshot } from "./soundCues.ts";
 import { sounds, useSoundControls } from "./sounds.ts";
 
@@ -88,6 +89,7 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
   }
 
   const start = () => send({ type: "start" });
+  const picker = <ModePicker settings={state.settings} onChange={(settings) => send({ type: "settings", settings })} />;
 
   if (state.phase === "lobby") {
     return (
@@ -105,6 +107,7 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
             ))}
           </ul>
         )}
+        {picker}
         <button className="primary big" onClick={start} disabled={state.players.length === 0}>
           Aloita kierros
         </button>
@@ -134,6 +137,10 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
         <div className="host-columns">
           <Results key={state.results.round} results={state.results} big />
           <aside>
+            <section className="next-mode">
+              <h3>Seuraava kierros</h3>
+              {picker}
+            </section>
             {state.board && <Grid board={state.board} disabled />}
             <JoinCode url={state.joinUrl} small />
           </aside>
@@ -149,7 +156,9 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
   return (
     <main className={`screen host host-play ${state.players.length > 6 ? "crowded" : ""}`}>
       <ConnectionBanner connected={connected} />
-      <p className="round-label">Kierros {state.round}</p>
+      <p className="round-label">
+        Kierros {state.round} · {modeLabel(state.settings)}
+      </p>
       <TimerRing
         remainingMs={beforeStart ? state.endsAt - state.startsAt : state.endsAt - now}
         totalMs={state.endsAt - state.startsAt}
@@ -162,6 +171,45 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
         ))}
       </ul>
     </main>
+  );
+}
+
+function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
+  return (
+    <div className="mode-picker">
+      <div className="mode-row">
+        <span className="mode-label">Ruudukko</span>
+        <div className="segmented" role="radiogroup" aria-label="Ruudukko">
+          {BOARD_SIZES.map((size) => (
+            <button
+              key={size}
+              role="radio"
+              aria-checked={settings.size === size}
+              className={settings.size === size ? "active" : ""}
+              onClick={() => onChange({ ...settings, size })}
+            >
+              {size}×{size}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mode-row">
+        <span className="mode-label">Lyhin sana</span>
+        <div className="segmented" role="radiogroup" aria-label="Lyhin sana">
+          {MIN_LENGTH_OPTIONS.map((minLength) => (
+            <button
+              key={minLength}
+              role="radio"
+              aria-checked={settings.minLength === minLength}
+              className={settings.minLength === minLength ? "active" : ""}
+              onClick={() => onChange({ ...settings, minLength })}
+            >
+              {minLength} kirjainta
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 

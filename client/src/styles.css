@@ -257,8 +257,10 @@ a {
   color: transparent;
 }
 
+/* --size is the number of rows/columns, set by the Grid component. */
 .grid-frame {
   position: relative;
+  container-type: inline-size;
   width: min(100%, 58dvh, 520px);
   padding: 10px;
   border-radius: 22px;
@@ -268,8 +270,8 @@ a {
 .grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(var(--size, 4), 1fr);
+  gap: calc(32px / var(--size, 4));
   touch-action: none;
   aspect-ratio: 1;
 }
@@ -279,10 +281,10 @@ a {
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
-  border-radius: 14px;
+  border-radius: calc(56px / var(--size, 4));
   background: var(--tile);
   color: var(--tile-text);
-  font-size: clamp(1.6rem, 10vw, 3.2rem);
+  font-size: calc(56cqw / var(--size, 4));
   font-weight: 800;
   box-shadow: 0 4px 0 #c9bfa3;
   transition: transform 80ms, background 80ms;
@@ -688,6 +690,70 @@ a {
   font-size: 0.95rem;
   color: var(--muted);
 }
+.mode-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+.mode-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.mode-label {
+  color: var(--muted);
+  min-width: 6.5em;
+  text-align: right;
+}
+.segmented {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.segmented button {
+  background: none;
+  padding: 0.5em 1em;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.segmented button.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.next-mode {
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.next-mode h3 {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-align: center;
+}
+.next-mode .segmented {
+  background: var(--bg);
+}
+.next-mode .mode-label {
+  min-width: 0;
+  width: 100%;
+  text-align: center;
+}
+.mode-badge {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
 .sound-controls {
   position: fixed;
   bottom: 16px;
@@ -760,9 +826,6 @@ a {
 }
 .host-columns .grid-frame {
   width: 100%;
-}
-.host-columns .cell {
-  font-size: 2.2rem;
 }
 .results.big {
   font-size: 1.2rem;

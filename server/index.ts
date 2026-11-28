@@ -90,6 +90,9 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
     case "start":
       game.start();
       return;
+    case "settings":
+      game.changeSettings(message.settings);
+      return;
     case "reset-scores":
       game.resetScores();
       return;

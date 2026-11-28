@@ -3,20 +3,27 @@ import type { RejectReason } from "../../shared/protocol.ts";
 import { wordFromPath } from "../../shared/rules.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer, modeLabel } from "./common.tsx";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
 const NAME_KEY = "sanapeli-name";
 const FEEDBACK_MS = 1_200;
 
-const REJECT_TEXT: Record<RejectReason, string> = {
-  "not-a-word": "ei sanalistassa",
-  "already-found": "löysit jo",
-  "too-short": "liian lyhyt",
-  "invalid-path": "ei käy",
-  "not-playing": "aika loppui",
-};
+function rejectText(reason: RejectReason, minLength: number): string {
+  switch (reason) {
+    case "not-a-word":
+      return "ei sanalistassa";
+    case "already-found":
+      return "löysit jo";
+    case "too-short":
+      return `liian lyhyt, väh. ${minLength}`;
+    case "invalid-path":
+      return "ei käy";
+    case "not-playing":
+      return "aika loppui";
+  }
+}
 
 function storageGet(key: string): string | null {
   try {
@@ -148,6 +155,7 @@ export function Phone() {
           </button>
         </p>
         <PlayerChips players={state.players} youId={id} />
+        <p className="mode-badge">{modeLabel(state.settings)}</p>
         <button className="primary big" onClick={() => send({ type: "start" })} disabled={!connected}>
           Aloita kierros
         </button>
@@ -170,6 +178,7 @@ export function Phone() {
             Uusi kierros
           </button>
         </header>
+        <p className="mode-badge">Seuraava kierros: {modeLabel(state.settings)}</p>
         <Results key={state.results.round} results={state.results} youId={id} />
       </main>
     );
@@ -192,7 +201,7 @@ export function Phone() {
       </span>
     ) : (
       <span className={result.reason === "already-found" ? "meh" : "bad"}>
-        {result.word.toUpperCase()} {REJECT_TEXT[result.reason]}
+        {result.word.toUpperCase()} {rejectText(result.reason, state.settings.minLength)}
       </span>
     );
   }

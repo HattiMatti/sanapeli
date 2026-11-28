@@ -1,25 +1,39 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAdjacent, isValidPath, neighbors, scoreWord, wordFromPath } from "./rules.ts";
+import { isAdjacent, isValidPath, isValidSettings, neighbors, scoreWord, wordFromPath } from "./rules.ts";
 
 test("adjacency includes diagonals but not wrap-around", () => {
-  assert.equal(isAdjacent(0, 5), true);
-  assert.equal(isAdjacent(5, 0), true);
-  assert.equal(isAdjacent(3, 4), false);
-  assert.equal(isAdjacent(0, 0), false);
-  assert.deepEqual(neighbors(0), [1, 4, 5]);
-  assert.equal(neighbors(5).length, 8);
+  assert.equal(isAdjacent(0, 5, 4), true);
+  assert.equal(isAdjacent(5, 0, 4), true);
+  assert.equal(isAdjacent(3, 4, 4), false);
+  assert.equal(isAdjacent(0, 0, 4), false);
+  assert.deepEqual(neighbors(0, 4), [1, 4, 5]);
+  assert.equal(neighbors(5, 4).length, 8);
+  assert.deepEqual(neighbors(4, 5), [3, 8, 9]);
+  assert.deepEqual(neighbors(35, 6), [28, 29, 34]);
 });
 
 test("paths must be adjacent, in range and not reuse cells", () => {
-  assert.equal(isValidPath([0, 1, 2]), true);
-  assert.equal(isValidPath([0, 5, 10, 15]), true);
-  assert.equal(isValidPath([0, 2]), false);
-  assert.equal(isValidPath([0, 1, 0]), false);
-  assert.equal(isValidPath([0, 16]), false);
-  assert.equal(isValidPath([0.5]), false);
-  assert.equal(isValidPath([]), false);
-  assert.equal(isValidPath("0,1"), false);
+  assert.equal(isValidPath([0, 1, 2], 4), true);
+  assert.equal(isValidPath([0, 5, 10, 15], 4), true);
+  assert.equal(isValidPath([0, 2], 4), false);
+  assert.equal(isValidPath([0, 1, 0], 4), false);
+  assert.equal(isValidPath([0, 16], 4), false);
+  assert.equal(isValidPath([0.5], 4), false);
+  assert.equal(isValidPath([], 4), false);
+  assert.equal(isValidPath("0,1", 4), false);
+  assert.equal(isValidPath([3, 4], 4), false, "row ends do not connect on a 4x4 board");
+  assert.equal(isValidPath([3, 4], 5), true, "but cells 3 and 4 are neighbours on a 5x5 board");
+  assert.equal(isValidPath([30, 35], 6), false);
+  assert.equal(isValidPath([28, 35], 6), true);
+});
+
+test("settings accept only the offered modes", () => {
+  assert.equal(isValidSettings({ size: 5, minLength: 4 }), true);
+  assert.equal(isValidSettings({ size: 7, minLength: 4 }), false);
+  assert.equal(isValidSettings({ size: 4, minLength: 2 }), false);
+  assert.equal(isValidSettings({ size: "4", minLength: 3 }), false);
+  assert.equal(isValidSettings(null), false);
 });
 
 test("word from path and one point per letter, plus a bonus past five letters", () => {

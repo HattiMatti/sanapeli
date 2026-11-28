@@ -1,4 +1,4 @@
-import type { Board } from "./rules.ts";
+import type { Board, GameSettings } from "./rules.ts";
 
 export type Phase = "lobby" | "playing" | "results";
 
@@ -51,6 +51,8 @@ export interface GameState {
   players: PlayerSummary[];
   you: { id: string; words: FoundWord[] } | null;
   results: RoundResults | null;
+  /** The mode for the current round, or the next one between rounds. */
+  settings: GameSettings;
   joinUrl: string;
 }
 
@@ -64,6 +66,7 @@ export type ClientMessage =
   | { type: "join"; playerId: string; name: string }
   | { type: "watch" }
   | { type: "start" }
+  | { type: "settings"; settings: GameSettings }
   | { type: "submit"; path: number[] }
   | { type: "reset-scores" };
 

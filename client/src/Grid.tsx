@@ -1,5 +1,5 @@
-import { useRef, useState, type PointerEvent } from "react";
-import { BOARD_SIZE, MIN_WORD_LENGTH, isAdjacent, type Board } from "../../shared/rules.ts";
+import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { MIN_WORD_LENGTH, boardSize, isAdjacent, type Board } from "../../shared/rules.ts";
 
 /** Fraction of a cell's width, measured from its centre, that counts as touching it mid-swipe. */
 const HIT_RADIUS = 0.42;
@@ -18,6 +18,7 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
   const pathRef = useRef<number[]>([]);
   const pointerRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const [path, setPath] = useState<number[]>([]);
+  const size = boardSize(board);
 
   function updatePath(next: number[]) {
     pathRef.current = next;
@@ -27,13 +28,13 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
 
   function cellAt(x: number, y: number, radius: number): number | null {
     const rect = gridRef.current!.getBoundingClientRect();
-    const size = rect.width / BOARD_SIZE;
-    const col = Math.floor((x - rect.left) / size);
-    const row = Math.floor((y - rect.top) / size);
-    if (col < 0 || row < 0 || col >= BOARD_SIZE || row >= BOARD_SIZE) return null;
-    const dx = x - (rect.left + (col + 0.5) * size);
-    const dy = y - (rect.top + (row + 0.5) * size);
-    return Math.hypot(dx, dy) <= radius * size ? row * BOARD_SIZE + col : null;
+    const cellSize = rect.width / size;
+    const col = Math.floor((x - rect.left) / cellSize);
+    const row = Math.floor((y - rect.top) / cellSize);
+    if (col < 0 || row < 0 || col >= size || row >= size) return null;
+    const dx = x - (rect.left + (col + 0.5) * cellSize);
+    const dy = y - (rect.top + (row + 0.5) * cellSize);
+    return Math.hypot(dx, dy) <= radius * cellSize ? row * size + col : null;
   }
 
   function touch(cell: number | null) {
@@ -43,7 +44,7 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
     if (cell === last) return;
     if (current.length === 0) return updatePath([cell]);
     if (cell === current[current.length - 2]) return updatePath(current.slice(0, -1));
-    if (!current.includes(cell) && isAdjacent(last, cell)) updatePath([...current, cell]);
+    if (!current.includes(cell) && isAdjacent(last, cell, size)) updatePath([...current, cell]);
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -58,9 +59,9 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const pointer = pointerRef.current;
     if (!pointer || pointer.id !== event.pointerId) return;
-    const size = gridRef.current!.getBoundingClientRect().width / BOARD_SIZE;
+    const cellSize = gridRef.current!.getBoundingClientRect().width / size;
     const distance = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
-    const steps = Math.max(1, Math.ceil(distance / (size / 8)));
+    const steps = Math.max(1, Math.ceil(distance / (cellSize / 8)));
     for (let step = 1; step <= steps; step++) {
       const t = step / steps;
       touch(cellAt(pointer.x + (event.clientX - pointer.x) * t, pointer.y + (event.clientY - pointer.y) * t, HIT_RADIUS));
@@ -77,10 +78,10 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
     if (submit && !disabled && finished.length >= MIN_WORD_LENGTH) onSubmit?.(finished);
   }
 
-  const center = (cell: number) => `${(cell % BOARD_SIZE) + 0.5},${Math.floor(cell / BOARD_SIZE) + 0.5}`;
+  const center = (cell: number) => `${(cell % size) + 0.5},${Math.floor(cell / size) + 0.5}`;
 
   return (
-    <div className="grid-frame">
+    <div className="grid-frame" style={{ "--size": size } as CSSProperties}>
       {flash && <div className={`flash flash-${flash}`} key={flashKey} aria-hidden />}
       <div
         ref={gridRef}
@@ -97,7 +98,7 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
           </div>
         ))}
         {path.length > 1 && (
-          <svg className="trail" viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`} aria-hidden>
+          <svg className="trail" viewBox={`0 0 ${size} ${size}`} aria-hidden>
             <polyline points={path.map(center).join(" ")} />
           </svg>
         )}

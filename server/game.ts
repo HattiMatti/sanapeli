@@ -1,11 +1,14 @@
 import {
   COUNTDOWN_MS,
-  MIN_WORD_LENGTH,
+  DEFAULT_SETTINGS,
   ROUND_MS,
+  boardSize,
   isValidPath,
+  isValidSettings,
   scoreWord,
   wordFromPath,
   type Board,
+  type GameSettings,
 } from "../shared/rules.ts";
 import type { GameState, Phase, PlayerSummary, RoundAwards, RoundResults, SubmitResult } from "../shared/protocol.ts";
 import { generateBoard } from "./board.ts";
@@ -51,6 +54,8 @@ export class Game {
   endsAt = 0;
   results: RoundResults | null = null;
   players = new Map<string, Player>();
+  /** Fixed for the duration of a round; can be changed in the lobby or on the results screen. */
+  settings: GameSettings = { ...DEFAULT_SETTINGS };
 
   private possibleWords = new Set<string>();
   private roundTimer: unknown = null;
@@ -84,6 +89,12 @@ export class Game {
     this.onChange();
   }
 
+  changeSettings(settings: unknown): void {
+    if (this.phase === "playing" || !isValidSettings(settings)) return;
+    this.settings = { size: settings.size, minLength: settings.minLength };
+    this.onChange();
+  }
+
   start(board?: Board): void {
     if (this.phase === "playing") return;
     for (const player of [...this.players.values()]) {
@@ -94,7 +105,7 @@ export class Game {
       this.board = board;
       this.possibleWords = new Set();
     } else {
-      const generated = generateBoard(this.dictionary);
+      const generated = generateBoard(this.dictionary, this.settings);
       this.board = generated.board;
       this.possibleWords = generated.words;
     }
@@ -113,9 +124,9 @@ export class Game {
     if (!player || this.phase !== "playing" || !this.board || now < this.startsAt || now > this.endsAt + LATE_GRACE_MS) {
       return { ok: false, word: "", reason: "not-playing" };
     }
-    if (!isValidPath(path)) return { ok: false, word: "", reason: "invalid-path" };
+    if (!isValidPath(path, boardSize(this.board))) return { ok: false, word: "", reason: "invalid-path" };
     const word = wordFromPath(this.board, path);
-    if (word.length < MIN_WORD_LENGTH) return { ok: false, word, reason: "too-short" };
+    if (word.length < this.settings.minLength) return { ok: false, word, reason: "too-short" };
     if (player.words.includes(word)) return { ok: false, word, reason: "already-found" };
     if (!this.dictionary.has(word)) return { ok: false, word, reason: "not-a-word" };
     player.words.push(word);
@@ -206,6 +217,7 @@ export class Game {
       players,
       you: you ? { id: you.id, words: you.words.map((word) => ({ word, points: scoreWord(word) })) } : null,
       results: this.results,
+      settings: this.settings,
       joinUrl,
     };
   }
