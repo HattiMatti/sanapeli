@@ -31,39 +31,62 @@ export function modeLabel(settings: GameSettings): string {
   return `${styleLabel(settings)} · ${size}×${size} · lyhin sana ${minLength} kirjainta · ${minutesLabel(seconds)}`;
 }
 
-export function twistInfo(twist: Twist): { icon: string; title: string; detail: string } {
+/** `short` fits a phone's play screen next to the secret word badge. */
+export function twistInfo(twist: Twist): { icon: string; title: string; detail: string; short: string } {
   switch (twist.type) {
     case "golden":
-      return { icon: "★", title: "Kultainen kirjain", detail: `Kultaisen kirjaimen kautta kulkevat sanat: ${GOLDEN_MULTIPLIER}× pisteet` };
+      return {
+        icon: "★",
+        title: "Kultainen kirjain",
+        detail: `Kultaisen kirjaimen kautta kulkevat sanat: ${GOLDEN_MULTIPLIER}× pisteet`,
+        short: `Sen kautta ${GOLDEN_MULTIPLIER}× pisteet`,
+      };
     case "rush":
-      return { icon: "⚡", title: "Loppukiri", detail: `Viimeiset ${twist.ms / 1000} sekuntia: ${RUSH_MULTIPLIER}× pisteet` };
+      return {
+        icon: "⚡",
+        title: "Loppukiri",
+        detail: `Viimeiset ${twist.ms / 1000} sekuntia: ${RUSH_MULTIPLIER}× pisteet`,
+        short: `Viim. ${twist.ms / 1000} s: ${RUSH_MULTIPLIER}× pisteet`,
+      };
     case "letter": {
       const letter = twist.letter.toUpperCase();
-      return { icon: letter, title: `Alkukirjain ${letter}`, detail: `${letter}-kirjaimella alkavat sanat: +${LETTER_BONUS} pistettä` };
+      return {
+        icon: letter,
+        title: `Alkukirjain ${letter}`,
+        detail: `${letter}-kirjaimella alkavat sanat: +${LETTER_BONUS} pistettä`,
+        short: `${letter}-alkuiset +${LETTER_BONUS} p`,
+      };
     }
   }
 }
 
-export function TwistBadge({ twist, active = false }: { twist: Twist; active?: boolean }) {
-  const { icon, title, detail } = twistInfo(twist);
+export function TwistBadge({ twist, active = false, compact = false }: { twist: Twist; active?: boolean; compact?: boolean }) {
+  const { icon, title, detail, short } = twistInfo(twist);
   return (
-    <div className={`twist-badge ${active ? "active" : ""}`}>
+    <div className={`twist-badge ${active ? "active" : ""} ${compact ? "compact" : ""}`}>
       <span className="twist-icon">{icon}</span>
       <span>
         <strong>{active ? "TUPLAPISTEET NYT!" : title}</strong>
-        <span className="twist-detail">{detail}</span>
+        <span className="twist-detail">{compact ? short : detail}</span>
       </span>
     </div>
   );
 }
 
+interface SecretBadgeProps {
+  length: number;
+  word?: string;
+  foundBy: { name: string } | null;
+  compact?: boolean;
+}
+
 /** During play only the secret word's length is known; afterwards `word` reveals it. */
-export function SecretBadge({ length, word, foundBy }: { length: number; word?: string; foundBy: { name: string } | null }) {
-  let detail = `${length} kirjainta – ensimmäinen löytäjä saa +${SECRET_BONUS}`;
+export function SecretBadge({ length, word, foundBy, compact = false }: SecretBadgeProps) {
+  let detail = compact ? `${length} kirjainta · +${SECRET_BONUS} p` : `${length} kirjainta – ensimmäinen löytäjä saa +${SECRET_BONUS}`;
   if (word) detail = foundBy ? `${word.toUpperCase()} – löysi ${foundBy.name} (+${SECRET_BONUS})` : `${word.toUpperCase()} – kukaan ei löytänyt`;
-  else if (foundBy) detail = `Löytyi! ${foundBy.name} sai +${SECRET_BONUS}`;
+  else if (foundBy) detail = compact ? `Löytyi: ${foundBy.name}` : `Löytyi! ${foundBy.name} sai +${SECRET_BONUS}`;
   return (
-    <div className={`twist-badge secret-badge ${foundBy ? "found" : ""}`}>
+    <div className={`twist-badge secret-badge ${foundBy ? "found" : ""} ${compact ? "compact" : ""}`}>
       <span className="twist-icon">🤫</span>
       <span>
         <strong>Salainen sana</strong>

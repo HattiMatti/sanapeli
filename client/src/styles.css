@@ -1105,6 +1105,36 @@ a {
 .twist-badge.active strong {
   color: var(--bad);
 }
+.play-extras {
+  display: flex;
+  gap: 6px;
+}
+.twist-badge.compact {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+.twist-badge.compact > span:last-child {
+  min-width: 0;
+}
+.twist-badge.compact strong,
+.twist-badge.compact .twist-detail {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.twist-badge.compact .twist-detail {
+  font-size: 0.72rem;
+}
+.twist-badge.compact .twist-icon {
+  width: 1.7em;
+  height: 1.7em;
+}
 .twist-intro {
   animation: pop 600ms ease-out;
 }

@@ -322,8 +322,12 @@ export function Phone() {
           {score} p · {words.length} sanaa
         </span>
       </header>
-      {twist && <TwistBadge twist={twist} active={rushOn} />}
-      {state.secret && <SecretBadge length={state.secret.length} foundBy={state.secret.foundBy} />}
+      {(twist || state.secret) && (
+        <div className="play-extras">
+          {twist && <TwistBadge twist={twist} active={rushOn} compact />}
+          {state.secret && <SecretBadge length={state.secret.length} foundBy={state.secret.foundBy} compact />}
+        </div>
+      )}
       <div className="word-display">{display}</div>
       <div className={`board-area ${beforeStart ? "waiting" : ""}`}>
         <Grid
