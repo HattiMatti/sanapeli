@@ -22,8 +22,11 @@ test("paths must be adjacent, in range and not reuse cells", () => {
   assert.equal(isValidPath("0,1"), false);
 });
 
-test("word from path and one point per letter", () => {
+test("word from path and one point per letter, plus a bonus past five letters", () => {
   const board = "taloxxxxxxxxxxxx".split("");
   assert.equal(wordFromPath(board, [0, 1, 2, 3]), "talo");
-  assert.deepEqual(["ta", "tal", "talo", "talot", "taloja", "talollinen"].map(scoreWord), [0, 3, 4, 5, 6, 10]);
+  assert.deepEqual(
+    ["ta", "tal", "talo", "talot", "taloja", "talossa", "ilokaasu", "talollinen"].map(scoreWord),
+    [0, 3, 4, 5, 8, 11, 14, 20],
+  );
 });

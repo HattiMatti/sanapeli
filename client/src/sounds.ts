@@ -74,9 +74,9 @@ export const sounds = {
     tone(330, 0, 0.7, { type: "square", volume: 0.06, slideTo: 165 });
   },
   /** A rising run of notes: one for a 3-letter word, up to five for 7 letters or more. */
-  found(points: number) {
+  found(letters: number) {
     const notes = [660, 784, 880, 1047, 1319];
-    const count = Math.min(5, Math.max(1, points - 2));
+    const count = Math.min(5, Math.max(1, letters - 2));
     notes.slice(0, count).forEach((frequency, index) => {
       const last = index === count - 1;
       tone(frequency, index * 0.07, last ? 0.25 : 0.1, { type: "triangle", volume: 0.22 });

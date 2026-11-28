@@ -38,7 +38,15 @@ export function wordFromPath(board: Board, path: number[]): string {
   return path.map((cell) => board[cell]).join("");
 }
 
-/** One point per letter. Words found by more than one player score less; see the server's round scoring. */
+/** Letters past this many earn a bonus. */
+export const LONG_WORD_LENGTH = 5;
+export const LONG_WORD_BONUS_PER_LETTER = 2;
+
+/**
+ * One point per letter, plus a bonus for each letter past the fifth.
+ * Words found by more than one player score less; see the server's round scoring.
+ */
 export function scoreWord(word: string): number {
-  return word.length < MIN_WORD_LENGTH ? 0 : word.length;
+  if (word.length < MIN_WORD_LENGTH) return 0;
+  return word.length + LONG_WORD_BONUS_PER_LETTER * Math.max(0, word.length - LONG_WORD_LENGTH);
 }

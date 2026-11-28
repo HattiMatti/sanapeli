@@ -104,7 +104,7 @@ export function Phone() {
     if (!feedback) return;
     setShowFeedback(true);
     const { result } = feedback;
-    if (result.ok) sounds.found(result.points);
+    if (result.ok) sounds.found(result.word.length);
     else if (result.reason === "already-found") sounds.duplicate();
     else sounds.rejected();
     navigator.vibrate?.(result.ok ? 25 : [15, 40, 15]);
