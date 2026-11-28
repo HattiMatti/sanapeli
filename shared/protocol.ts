@@ -27,9 +27,16 @@ export interface PlayerResult {
   words: ResultWord[];
 }
 
+/** Ties share an award, so every award can have several winners. Null when nobody found a word. */
+export interface RoundAwards {
+  mostWords: { count: number; winners: { id: string; name: string }[] } | null;
+  longestWord: { length: number; winners: { id: string; name: string; word: string }[] } | null;
+}
+
 export interface RoundResults {
   round: number;
   players: PlayerResult[];
+  awards: RoundAwards;
   missed: string[];
   possibleCount: number;
 }

@@ -78,10 +78,36 @@ test("shared words score zero and totals carry over", () => {
     [["kissa", 2, false], ["talo", 0, true]],
   );
   assert.equal(game.submit("a", KISU).ok, false);
+  assert.deepEqual(game.results!.awards, {
+    mostWords: { count: 3, winners: [{ id: "b", name: "Bertta" }] },
+    longestWord: { length: 5, winners: [{ id: "a", name: "Aino", word: "kissa" }] },
+  });
 
   game.start(BOARD);
   assert.equal(game.players.get("a")!.total, 2);
   assert.equal(game.players.get("a")!.words.length, 0);
+});
+
+test("tied players share awards; no words means no awards", () => {
+  const { game, time } = setup();
+  time.advance(COUNTDOWN_MS);
+  game.submit("a", TALO);
+  game.submit("b", TALI);
+  time.advance(ROUND_MS + 1_000);
+  assert.deepEqual(game.results!.awards, {
+    mostWords: { count: 1, winners: [{ id: "a", name: "Aino" }, { id: "b", name: "Bertta" }] },
+    longestWord: {
+      length: 4,
+      winners: [
+        { id: "a", name: "Aino", word: "talo" },
+        { id: "b", name: "Bertta", word: "tali" },
+      ],
+    },
+  });
+
+  game.start(BOARD);
+  time.advance(COUNTDOWN_MS + ROUND_MS + 1_000);
+  assert.deepEqual(game.results!.awards, { mostWords: null, longestWord: null });
 });
 
 test("disconnected players without points are dropped when a round starts", () => {

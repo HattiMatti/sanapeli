@@ -7,7 +7,7 @@ import {
   wordFromPath,
   type Board,
 } from "../shared/rules.ts";
-import type { GameState, Phase, PlayerSummary, RoundResults, SubmitResult } from "../shared/protocol.ts";
+import type { GameState, Phase, PlayerSummary, RoundAwards, RoundResults, SubmitResult } from "../shared/protocol.ts";
 import { generateBoard } from "./board.ts";
 import type { Dictionary } from "./dictionary.ts";
 
@@ -55,11 +55,13 @@ export class Game {
   private dictionary: Dictionary;
   private clock: Clock;
   private onChange: () => void;
+  private roundMs: number;
 
-  constructor(dictionary: Dictionary, onChange: () => void = () => {}, clock: Clock = systemClock) {
+  constructor(dictionary: Dictionary, onChange: () => void = () => {}, clock: Clock = systemClock, roundMs = ROUND_MS) {
     this.dictionary = dictionary;
     this.onChange = onChange;
     this.clock = clock;
+    this.roundMs = roundMs;
   }
 
   join(id: string, name: unknown): void {
@@ -98,8 +100,8 @@ export class Game {
     this.phase = "playing";
     this.results = null;
     this.startsAt = this.clock.now() + COUNTDOWN_MS;
-    this.endsAt = this.startsAt + ROUND_MS;
-    this.roundTimer = this.clock.setTimeout(() => this.endRound(), COUNTDOWN_MS + ROUND_MS + LATE_GRACE_MS);
+    this.endsAt = this.startsAt + this.roundMs;
+    this.roundTimer = this.clock.setTimeout(() => this.endRound(), COUNTDOWN_MS + this.roundMs + LATE_GRACE_MS);
     this.onChange();
   }
 
@@ -147,9 +149,32 @@ export class Game {
       .sort((a, b) => b.length - a.length || a.localeCompare(b, "fi"))
       .slice(0, MISSED_WORDS_SHOWN);
 
-    this.results = { round: this.round, players, missed, possibleCount: this.possibleWords.size };
+    this.results = { round: this.round, players, awards: this.awards(), missed, possibleCount: this.possibleWords.size };
     this.phase = "results";
     this.onChange();
+  }
+
+  private awards(): RoundAwards {
+    const players = [...this.players.values()].filter((player) => player.words.length > 0);
+    if (players.length === 0) return { mostWords: null, longestWord: null };
+
+    const count = Math.max(...players.map((player) => player.words.length));
+    const mostWords = {
+      count,
+      winners: players.filter((player) => player.words.length === count).map(({ id, name }) => ({ id, name })),
+    };
+
+    const longestOf = (player: Player) =>
+      player.words.reduce((longest, word) => (word.length > longest.length ? word : longest), "");
+    const length = Math.max(...players.map((player) => longestOf(player).length));
+    const longestWord = {
+      length,
+      winners: players
+        .filter((player) => longestOf(player).length === length)
+        .map((player) => ({ id: player.id, name: player.name, word: longestOf(player) })),
+    };
+
+    return { mostWords, longestWord };
   }
 
   resetScores(): void {

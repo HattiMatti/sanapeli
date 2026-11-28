@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import type { ClientMessage, GameState, PlayerSummary } from "../../shared/protocol.ts";
-import { ROUND_MS } from "../../shared/rules.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
 import { Attribution, ConnectionBanner, Countdown, Results, formatTime } from "./common.tsx";
@@ -152,7 +151,8 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
       <ConnectionBanner connected={connected} />
       <p className="round-label">Kierros {state.round}</p>
       <TimerRing
-        remainingMs={beforeStart ? ROUND_MS : state.endsAt - now}
+        remainingMs={beforeStart ? state.endsAt - state.startsAt : state.endsAt - now}
+        totalMs={state.endsAt - state.startsAt}
         countdownMs={beforeStart ? state.startsAt - now : 0}
         timeUp={timeUp}
       />
@@ -212,8 +212,15 @@ function PlayerCard({ player, leading = false, live = true }: { player: PlayerSu
 const RING_RADIUS = 45;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
-function TimerRing({ remainingMs, countdownMs, timeUp }: { remainingMs: number; countdownMs: number; timeUp: boolean }) {
-  const fraction = Math.min(1, Math.max(0, remainingMs / ROUND_MS));
+interface TimerRingProps {
+  remainingMs: number;
+  totalMs: number;
+  countdownMs: number;
+  timeUp: boolean;
+}
+
+function TimerRing({ remainingMs, totalMs, countdownMs, timeUp }: TimerRingProps) {
+  const fraction = Math.min(1, Math.max(0, remainingMs / totalMs));
   const urgent = !countdownMs && remainingMs <= 10_000;
   let label = <span className="ring-time">{formatTime(remainingMs)}</span>;
   if (countdownMs > 0) label = <Countdown remainingMs={countdownMs} />;
