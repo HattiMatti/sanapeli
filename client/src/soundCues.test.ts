@@ -9,21 +9,24 @@ const STARTS_AT = START + COUNTDOWN_MS;
 const ENDS_AT = STARTS_AT + DEFAULT_SETTINGS.seconds * 1000;
 
 function player(id: string, wordCount = 0, lastWordLength = wordCount ? 4 : 0): PlayerSummary {
-  return { id, name: id, connected: true, total: 0, wordCount, lastWordLength };
+  return { id, name: id, emoji: "", connected: true, ready: false, total: 0, wordCount, lastWordLength, lastWordBoosted: false };
 }
 
-function state(phase: GameState["phase"], players: PlayerSummary[], round = 1): GameState {
+function state(phase: GameState["phase"], players: PlayerSummary[], round = 1, extra: Partial<GameState> = {}): GameState {
   return {
     phase,
     round,
     board: null,
     startsAt: STARTS_AT,
     endsAt: ENDS_AT,
+    twist: null,
+    night: null,
     players,
     you: null,
     results: null,
-    settings: DEFAULT_SETTINGS,
+    settings: { ...DEFAULT_SETTINGS, style: "classic" },
     joinUrl: "",
+    ...extra,
   };
 }
 
@@ -69,6 +72,18 @@ test("a long find gets a fanfare instead of the plain word sound", () => {
   const long = snapshot(state("playing", [player("a", 2), player("b", 2, 9)]), STARTS_AT + 60_200);
   assert.deepEqual(soundCues(before, short), ["word"]);
   assert.deepEqual(soundCues(before, long), ["found9"]);
+});
+
+test("party rounds add a drumroll and a rush alarm, and leave the results to the show", () => {
+  const party = { settings: { ...DEFAULT_SETTINGS, style: "party" as const }, twist: { type: "rush" as const, ms: 30_000 } };
+  const frames: { at: number; state: GameState }[] = [{ at: START - 1000, state: state("lobby", [player("a")], 0, party) }];
+  for (let at = START; at <= ENDS_AT + 600; at += 200) frames.push({ at, state: state("playing", [player("a")], 1, party) });
+  frames.push({ at: ENDS_AT + 800, state: state("results", [player("a")], 1, party) });
+
+  const heard = play(frames);
+  assert.deepEqual(heard.slice(0, 2), ["drumroll@0", "countdown@0"]);
+  assert.ok(heard.includes("rush@153"));
+  assert.ok(!heard.some((cue) => cue.startsWith("results")));
 });
 
 test("reconnecting or reloading mid-round stays quiet", () => {

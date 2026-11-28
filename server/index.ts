@@ -80,11 +80,17 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
     case "join":
       if (typeof message.playerId !== "string" || !message.playerId || message.playerId.length > 64) return;
       client.playerId = message.playerId;
-      game.join(message.playerId, message.name);
+      game.join(message.playerId, message.name, message.emoji);
       sendState(socket, client);
       return;
     case "watch":
       sendState(socket, client);
+      return;
+    case "ready":
+      if (client.playerId) game.setReady(client.playerId, message.ready);
+      return;
+    case "skip-reveal":
+      game.skipReveal();
       return;
     case "start":
       game.start();

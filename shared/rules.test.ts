@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAdjacent, isValidPath, isValidSettings, neighbors, scoreWord, wordFromPath } from "./rules.ts";
+import { findPath, isAdjacent, isValidPath, isValidSettings, neighbors, scoreWord, wordFromPath } from "./rules.ts";
+
+test("findPath traces a word or reports it can't", () => {
+  const board = "talokissuuauuuuu".split("");
+  const path = findPath(board, "kissa")!;
+  assert.equal(wordFromPath(board, path), "kissa");
+  assert.equal(isValidPath(path, 4), true);
+  assert.equal(findPath(board, "kala"), null);
+});
 
 test("adjacency includes diagonals but not wrap-around", () => {
   assert.equal(isAdjacent(0, 5, 4), true);
@@ -29,12 +37,15 @@ test("paths must be adjacent, in range and not reuse cells", () => {
 });
 
 test("settings accept only the offered modes", () => {
-  assert.equal(isValidSettings({ size: 5, minLength: 4, seconds: 60 }), true);
-  assert.equal(isValidSettings({ size: 7, minLength: 4, seconds: 60 }), false);
-  assert.equal(isValidSettings({ size: 4, minLength: 2, seconds: 60 }), false);
-  assert.equal(isValidSettings({ size: "4", minLength: 3, seconds: 60 }), false);
-  assert.equal(isValidSettings({ size: 4, minLength: 3, seconds: 45 }), false);
-  assert.equal(isValidSettings({ size: 4, minLength: 3 }), false);
+  const valid = { size: 5, minLength: 4, seconds: 60, style: "party", nightRounds: 3 };
+  assert.equal(isValidSettings(valid), true);
+  assert.equal(isValidSettings({ ...valid, size: 7 }), false);
+  assert.equal(isValidSettings({ ...valid, minLength: 2 }), false);
+  assert.equal(isValidSettings({ ...valid, size: "4" }), false);
+  assert.equal(isValidSettings({ ...valid, seconds: 45 }), false);
+  assert.equal(isValidSettings({ ...valid, style: "chaos" }), false);
+  assert.equal(isValidSettings({ ...valid, nightRounds: 4 }), false);
+  assert.equal(isValidSettings({ size: 4, minLength: 3, seconds: 60 }), false);
   assert.equal(isValidSettings(null), false);
 });
 

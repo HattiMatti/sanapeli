@@ -1,17 +1,30 @@
 import {
+  AVATAR_EMOJIS,
   COUNTDOWN_MS,
   DEFAULT_SETTINGS,
   boardSize,
+  findPath,
   isValidPath,
   isValidSettings,
-  scoreWord,
   wordFromPath,
   type Board,
   type GameSettings,
 } from "../shared/rules.ts";
-import type { GameState, Phase, PlayerSummary, RoundAwards, RoundResults, SubmitResult } from "../shared/protocol.ts";
+import type {
+  GameState,
+  NightStatus,
+  Phase,
+  PlayerResult,
+  PlayerSummary,
+  RoundAwards,
+  RoundResults,
+  SubmitResult,
+} from "../shared/protocol.ts";
+import { revealDuration } from "../shared/reveal.ts";
+import { scoreFind, type Twist } from "../shared/twists.ts";
 import { generateBoard } from "./board.ts";
 import type { Dictionary } from "./dictionary.ts";
+import { pickTwist } from "./twists.ts";
 
 /** Submissions sent just before the buzzer may arrive a little late. */
 const LATE_GRACE_MS = 750;
@@ -32,17 +45,30 @@ const systemClock: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
+interface Find {
+  word: string;
+  path: number[];
+  points: number;
+  boosted: boolean;
+}
+
 interface Player {
   id: string;
   name: string;
+  emoji: string;
   connected: boolean;
+  ready: boolean;
   total: number;
-  words: string[];
+  finds: Find[];
 }
 
 export function cleanName(name: unknown): string {
   const cleaned = typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH) : "";
   return cleaned || "Pelaaja";
+}
+
+function cleanEmoji(emoji: unknown): string {
+  return typeof emoji === "string" && AVATAR_EMOJIS.includes(emoji) ? emoji : "";
 }
 
 export class Game {
@@ -51,11 +77,15 @@ export class Game {
   board: Board | null = null;
   startsAt = 0;
   endsAt = 0;
+  twist: Twist | null = null;
   results: RoundResults | null = null;
   players = new Map<string, Player>();
   /** Fixed for the duration of a round; can be changed in the lobby or on the results screen. */
   settings: GameSettings = { ...DEFAULT_SETTINGS };
+  /** Round number within the current game night, 0 when no night is under way. */
+  nightRound = 0;
 
+  private nightLongest: NightStatus["longestWord"] = null;
   private possibleWords = new Set<string>();
   private roundTimer: unknown = null;
   private dictionary: Dictionary;
@@ -68,13 +98,26 @@ export class Game {
     this.clock = clock;
   }
 
-  join(id: string, name: unknown): void {
+  private get nightLength(): number {
+    return this.settings.style === "party" ? this.settings.nightRounds : 0;
+  }
+
+  join(id: string, name: unknown, emoji?: unknown): void {
     const player = this.players.get(id);
     if (player) {
       player.name = cleanName(name);
+      player.emoji = cleanEmoji(emoji);
       player.connected = true;
     } else {
-      this.players.set(id, { id, name: cleanName(name), connected: true, total: 0, words: [] });
+      this.players.set(id, {
+        id,
+        name: cleanName(name),
+        emoji: cleanEmoji(emoji),
+        connected: true,
+        ready: false,
+        total: 0,
+        finds: [],
+      });
     }
     this.onChange();
   }
@@ -86,17 +129,36 @@ export class Game {
     this.onChange();
   }
 
-  changeSettings(settings: unknown): void {
-    if (this.phase === "playing" || !isValidSettings(settings)) return;
-    this.settings = { size: settings.size, minLength: settings.minLength, seconds: settings.seconds };
+  setReady(id: string, ready: unknown): void {
+    const player = this.players.get(id);
+    if (!player || this.phase === "playing" || typeof ready !== "boolean") return;
+    player.ready = ready;
     this.onChange();
   }
 
-  start(board?: Board): void {
+  changeSettings(settings: unknown): void {
+    if (this.phase === "playing" || !isValidSettings(settings)) return;
+    const { size, minLength, seconds, style, nightRounds } = settings;
+    if (style !== this.settings.style || nightRounds !== this.settings.nightRounds) this.nightRound = 0;
+    this.settings = { size, minLength, seconds, style, nightRounds };
+    this.onChange();
+  }
+
+  /** `board` and `twist` are for tests; normally both are generated. */
+  start(board?: Board, twist?: Twist | null): void {
     if (this.phase === "playing") return;
+    // After a finished night every new round starts from zero, whatever the style.
+    if (this.results?.night?.final) this.startNight();
+    if (this.nightLength > 0) {
+      if (this.nightRound === 0) this.startNight();
+      this.nightRound++;
+    } else {
+      this.nightRound = 0;
+    }
     for (const player of [...this.players.values()]) {
       if (!player.connected && player.total === 0) this.players.delete(player.id);
-      player.words = [];
+      player.finds = [];
+      player.ready = false;
     }
     if (board) {
       this.board = board;
@@ -106,14 +168,24 @@ export class Game {
       this.board = generated.board;
       this.possibleWords = generated.words;
     }
+    const roundMs = this.settings.seconds * 1000;
+    if (this.settings.style === "classic") this.twist = null;
+    else if (twist !== undefined) this.twist = twist;
+    else this.twist = pickTwist(this.board, this.possibleWords, roundMs, this.twist?.type ?? null);
+
     this.round++;
     this.phase = "playing";
     this.results = null;
     this.startsAt = this.clock.now() + COUNTDOWN_MS;
-    const roundMs = this.settings.seconds * 1000;
     this.endsAt = this.startsAt + roundMs;
     this.roundTimer = this.clock.setTimeout(() => this.endRound(), COUNTDOWN_MS + roundMs + LATE_GRACE_MS);
     this.onChange();
+  }
+
+  private startNight(): void {
+    this.nightRound = 0;
+    this.nightLongest = null;
+    for (const player of this.players.values()) player.total = 0;
   }
 
   submit(id: string, path: unknown): SubmitResult {
@@ -125,11 +197,12 @@ export class Game {
     if (!isValidPath(path, boardSize(this.board))) return { ok: false, word: "", reason: "invalid-path" };
     const word = wordFromPath(this.board, path);
     if (word.length < this.settings.minLength) return { ok: false, word, reason: "too-short" };
-    if (player.words.includes(word)) return { ok: false, word, reason: "already-found" };
+    if (player.finds.some((find) => find.word === word)) return { ok: false, word, reason: "already-found" };
     if (!this.dictionary.has(word)) return { ok: false, word, reason: "not-a-word" };
-    player.words.push(word);
+    const { points, boosted } = scoreFind(word, path, this.twist, now, this.endsAt);
+    player.finds.push({ word, path, points, boosted });
     this.onChange();
-    return { ok: true, word, points: scoreWord(word) };
+    return { ok: true, word, points, boosted };
   }
 
   endRound(): void {
@@ -139,19 +212,19 @@ export class Game {
 
     const finders = new Map<string, number>();
     for (const player of this.players.values()) {
-      for (const word of player.words) finders.set(word, (finders.get(word) ?? 0) + 1);
+      for (const { word } of player.finds) finders.set(word, (finders.get(word) ?? 0) + 1);
     }
 
-    const players = [...this.players.values()].map((player) => {
-      const words = player.words
-        .map((word) => {
+    const players: PlayerResult[] = [...this.players.values()].map((player) => {
+      const words = player.finds
+        .map(({ word, path, points, boosted }) => {
           const shared = (finders.get(word) ?? 0) > 1;
-          return { word, shared, points: shared ? SHARED_WORD_POINTS : scoreWord(word) };
+          return { word, path, shared, points: shared ? SHARED_WORD_POINTS : points, boosted: boosted && !shared };
         })
         .sort((a, b) => b.points - a.points || b.word.length - a.word.length || a.word.localeCompare(b.word, "fi"));
       const score = words.reduce((sum, word) => sum + word.points, 0);
       player.total += score;
-      return { id: player.id, name: player.name, score, total: player.total, words };
+      return { id: player.id, name: player.name, emoji: player.emoji, score, total: player.total, words };
     });
     players.sort((a, b) => b.score - a.score || b.total - a.total);
 
@@ -159,24 +232,66 @@ export class Game {
       .filter((word) => !finders.has(word))
       .sort((a, b) => b.length - a.length || a.localeCompare(b, "fi"))
       .slice(0, MISSED_WORDS_SHOWN);
+    const bestMissedPath = missed.length > 0 && this.board ? findPath(this.board, missed[0]) : null;
 
-    this.results = { round: this.round, players, awards: this.awards(), missed, possibleCount: this.possibleWords.size };
+    const results: RoundResults = {
+      round: this.round,
+      players,
+      awards: this.awards(),
+      missed,
+      possibleCount: this.possibleWords.size,
+      twist: this.twist,
+      bestMissed: bestMissedPath ? { word: missed[0], path: bestMissedPath } : null,
+      reveal: null,
+      night: this.nightStatus(),
+    };
+    if (this.settings.style === "party") {
+      const now = this.clock.now();
+      results.reveal = { startsAt: now, endsAt: now + revealDuration(results) };
+    }
+    this.results = results;
     this.phase = "results";
     this.onChange();
   }
 
+  private nightStatus(): NightStatus | null {
+    const of = this.nightLength;
+    if (of === 0 || this.nightRound === 0) return null;
+    for (const player of this.players.values()) {
+      for (const { word } of player.finds) {
+        if (word.length > (this.nightLongest?.word.length ?? 0)) this.nightLongest = { id: player.id, name: player.name, word };
+      }
+    }
+    const final = this.nightRound >= of;
+    const top = Math.max(...[...this.players.values()].map((player) => player.total));
+    const champions = final
+      ? [...this.players.values()]
+          .filter((player) => player.total === top && top > 0)
+          .map(({ id, name, emoji, total }) => ({ id, name, emoji, total }))
+      : [];
+    return { round: this.nightRound, of, final, champions, longestWord: this.nightLongest };
+  }
+
+  skipReveal(): void {
+    const reveal = this.results?.reveal;
+    const now = this.clock.now();
+    if (this.phase !== "results" || !reveal || now >= reveal.endsAt) return;
+    reveal.endsAt = now;
+    this.onChange();
+  }
+
   private awards(): RoundAwards {
-    const players = [...this.players.values()].filter((player) => player.words.length > 0);
+    const players = [...this.players.values()].filter((player) => player.finds.length > 0);
     if (players.length === 0) return { mostWords: null, longestWord: null };
 
-    const count = Math.max(...players.map((player) => player.words.length));
+    const count = Math.max(...players.map((player) => player.finds.length));
     const mostWords = {
       count,
-      winners: players.filter((player) => player.words.length === count).map(({ id, name }) => ({ id, name })),
+      winners: players.filter((player) => player.finds.length === count).map(({ id, name }) => ({ id, name })),
     };
 
     const longestOf = (player: Player) =>
-      player.words.reduce((longest, word) => (word.length > longest.length ? word : longest), "");
+      player.finds.reduce((longest, { word }) => (word.length > longest.length ? word : longest), "");
     const length = Math.max(...players.map((player) => longestOf(player).length));
     const longestWord = {
       length,
@@ -192,20 +307,28 @@ export class Game {
     if (this.phase === "playing") return;
     for (const player of this.players.values()) player.total = 0;
     this.round = 0;
+    this.nightRound = 0;
+    this.nightLongest = null;
     this.results = null;
     this.phase = "lobby";
     this.onChange();
   }
 
   stateFor(playerId: string | null, joinUrl: string): GameState {
-    const players: PlayerSummary[] = [...this.players.values()].map((player) => ({
-      id: player.id,
-      name: player.name,
-      connected: player.connected,
-      total: player.total,
-      wordCount: player.words.length,
-      lastWordLength: player.words.at(-1)?.length ?? 0,
-    }));
+    const players: PlayerSummary[] = [...this.players.values()].map((player) => {
+      const last = player.finds.at(-1);
+      return {
+        id: player.id,
+        name: player.name,
+        emoji: player.emoji,
+        connected: player.connected,
+        ready: player.ready,
+        total: player.total,
+        wordCount: player.finds.length,
+        lastWordLength: last?.word.length ?? 0,
+        lastWordBoosted: last?.boosted ?? false,
+      };
+    });
     const you = playerId ? this.players.get(playerId) : undefined;
     return {
       phase: this.phase,
@@ -213,8 +336,10 @@ export class Game {
       board: this.board,
       startsAt: this.startsAt,
       endsAt: this.endsAt,
+      twist: this.twist,
+      night: this.nightRound > 0 ? { round: this.nightRound, of: this.nightLength } : null,
       players,
-      you: you ? { id: you.id, words: you.words.map((word) => ({ word, points: scoreWord(word) })) } : null,
+      you: you ? { id: you.id, words: you.finds.map(({ word, points, boosted }) => ({ word, points, boosted })) } : null,
       results: this.results,
       settings: this.settings,
       joinUrl,

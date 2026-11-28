@@ -94,6 +94,18 @@ export function useGame(hello: ClientMessage | null) {
   return { state, connected, feedback, clockOffset, send };
 }
 
+/** Whether server time is still before `at`; re-renders once when that changes. */
+export function useBefore(at: number | null, clockOffset: number): boolean {
+  const [, rerender] = useState(0);
+  const remaining = at === null ? 0 : at - (Date.now() + clockOffset);
+  useEffect(() => {
+    if (remaining <= 0) return;
+    const timer = setTimeout(() => rerender((count) => count + 1), remaining + 20);
+    return () => clearTimeout(timer);
+  }, [at, clockOffset, remaining > 0]);
+  return remaining > 0;
+}
+
 /** Server time, re-rendering every `intervalMs` while `active`. */
 export function useServerNow(clockOffset: number, active: boolean, intervalMs = 200): number {
   const [now, setNow] = useState(() => Date.now());

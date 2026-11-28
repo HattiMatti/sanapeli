@@ -2,17 +2,27 @@ export const BOARD_SIZES = [4, 5, 6] as const;
 export const MIN_LENGTH_OPTIONS = [3, 4, 5] as const;
 export type BoardSize = (typeof BOARD_SIZES)[number];
 export const ROUND_SECONDS_OPTIONS = [60, 120, 180, 300] as const;
+/** Classic is the plain game; party adds twists, the results show and game nights. */
+export const STYLES = ["classic", "party"] as const;
+/** Rounds in a party game night; 0 plays on without an end. */
+export const NIGHT_ROUNDS_OPTIONS = [0, 3, 5] as const;
 export type MinLength = (typeof MIN_LENGTH_OPTIONS)[number];
 export type RoundSeconds = (typeof ROUND_SECONDS_OPTIONS)[number];
+export type GameStyle = (typeof STYLES)[number];
+export type NightRounds = (typeof NIGHT_ROUNDS_OPTIONS)[number];
 
 /** The game mode, chosen between rounds. */
 export interface GameSettings {
   size: BoardSize;
   minLength: MinLength;
   seconds: RoundSeconds;
+  style: GameStyle;
+  nightRounds: NightRounds;
 }
 
-export const DEFAULT_SETTINGS: GameSettings = { size: 4, minLength: 3, seconds: 180 };
+export const DEFAULT_SETTINGS: GameSettings = { size: 4, minLength: 3, seconds: 180, style: "party", nightRounds: 0 };
+
+export const AVATAR_EMOJIS = ["🦊", "🐻", "🐸", "🦉", "🐙", "🦄", "🐧", "🐯", "🐼", "🦔", "🐝", "🐢", "🦖", "🐳", "🍄", "🌵"];
 
 /** The shortest word any mode allows; the word list and swipe input use this. */
 export const MIN_WORD_LENGTH: number = MIN_LENGTH_OPTIONS[0];
@@ -28,11 +38,14 @@ export function boardSize(board: Board): number {
 
 export function isValidSettings(settings: unknown): settings is GameSettings {
   if (!settings || typeof settings !== "object") return false;
-  const { size, minLength, seconds } = settings as Record<string, unknown>;
+  const { size, minLength, seconds, style, nightRounds } = settings as Record<string, unknown>;
+  const offered = (options: readonly unknown[], value: unknown) => options.includes(value);
   return (
-    (BOARD_SIZES as readonly unknown[]).includes(size) &&
-    (MIN_LENGTH_OPTIONS as readonly unknown[]).includes(minLength) &&
-    (ROUND_SECONDS_OPTIONS as readonly unknown[]).includes(seconds)
+    offered(BOARD_SIZES, size) &&
+    offered(MIN_LENGTH_OPTIONS, minLength) &&
+    offered(ROUND_SECONDS_OPTIONS, seconds) &&
+    offered(STYLES, style) &&
+    offered(NIGHT_ROUNDS_OPTIONS, nightRounds)
   );
 }
 
@@ -65,6 +78,22 @@ export function isValidPath(path: unknown, size: number): path is number[] {
 
 export function wordFromPath(board: Board, path: number[]): string {
   return path.map((cell) => board[cell]).join("");
+}
+
+/** One way to trace `word` on the board, or null if it can't be traced. */
+export function findPath(board: Board, word: string): number[] | null {
+  const size = boardSize(board);
+  const extend = (path: number[]): number[] | null => {
+    if (path.length === word.length) return path;
+    const options = path.length === 0 ? board.keys() : neighbors(path[path.length - 1], size);
+    for (const cell of options) {
+      if (board[cell] !== word[path.length] || path.includes(cell)) continue;
+      const found = extend([...path, cell]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return word ? extend([]) : null;
 }
 
 /** Letters past this many earn a bonus. */

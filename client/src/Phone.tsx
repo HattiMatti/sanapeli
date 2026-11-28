@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { RejectReason } from "../../shared/protocol.ts";
-import { wordFromPath } from "../../shared/rules.ts";
-import { useGame, useServerNow } from "./connection.ts";
+import { AVATAR_EMOJIS, wordFromPath } from "../../shared/rules.ts";
+import { isRushOn } from "../../shared/twists.ts";
+import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer, modeLabel } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, PlayerChips, Results, Timer, TwistBadge, modeLabel } from "./common.tsx";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
 const NAME_KEY = "sanapeli-name";
+const EMOJI_KEY = "sanapeli-emoji";
 const FEEDBACK_MS = 1_200;
 
 function rejectText(reason: RejectReason, minLength: number): string {
@@ -72,11 +74,18 @@ function useWakeLock(active: boolean) {
   }, [active]);
 }
 
-function NameForm({ initial, onSubmit }: { initial: string; onSubmit: (name: string) => void }) {
-  const [name, setName] = useState(initial);
+interface NameFormProps {
+  initialName: string;
+  initialEmoji: string;
+  onSubmit: (name: string, emoji: string) => void;
+}
+
+function NameForm({ initialName, initialEmoji, onSubmit }: NameFormProps) {
+  const [name, setName] = useState(initialName);
+  const [emoji, setEmoji] = useState(initialEmoji);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (name.trim()) onSubmit(name.trim());
+    if (name.trim()) onSubmit(name.trim(), emoji);
   }
   return (
     <main className="screen center">
@@ -84,6 +93,21 @@ function NameForm({ initial, onSubmit }: { initial: string; onSubmit: (name: str
       <form className="name-form" onSubmit={submit}>
         <label htmlFor="name">Nimesi</label>
         <input id="name" value={name} maxLength={16} autoFocus autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
+        <span className="emoji-label">Hahmosi</span>
+        <div className="emoji-picker" role="radiogroup" aria-label="Hahmosi">
+          {AVATAR_EMOJIS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={emoji === option}
+              className={emoji === option ? "active" : ""}
+              onClick={() => setEmoji(emoji === option ? "" : option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
         <button className="primary" disabled={!name.trim()}>
           Liity peliin
         </button>
@@ -95,16 +119,26 @@ function NameForm({ initial, onSubmit }: { initial: string; onSubmit: (name: str
 
 export function Phone() {
   const [name, setName] = useState(() => storageGet(NAME_KEY) ?? "");
+  const [emoji, setEmoji] = useState(() => storageGet(EMOJI_KEY) ?? "");
   const [editingName, setEditingName] = useState(!name);
   const id = useMemo(playerId, []);
-  const hello = name && !editingName ? ({ type: "join", playerId: id, name } as const) : null;
+  const hello = name && !editingName ? ({ type: "join", playerId: id, name, emoji } as const) : null;
   const { state, connected, feedback, clockOffset, send } = useGame(hello);
   const [path, setPath] = useState<number[]>([]);
 
   const playing = state?.phase === "playing";
   const now = useServerNow(clockOffset, playing);
+  const revealing = useBefore(state?.phase === "results" ? (state.results?.reveal?.endsAt ?? null) : null, clockOffset);
   useWakeLock(playing);
   const soundControls = useSoundControls();
+
+  const twist = state?.phase === "playing" ? state.twist : null;
+  const rushOn = state?.phase === "playing" && isRushOn(twist, now, state.endsAt);
+  useEffect(() => {
+    if (!rushOn) return;
+    sounds.rush();
+    navigator.vibrate?.([60, 40, 60]);
+  }, [rushOn]);
 
   const [showFeedback, setShowFeedback] = useState(false);
   useEffect(() => {
@@ -122,10 +156,13 @@ export function Phone() {
   if (editingName || !name) {
     return (
       <NameForm
-        initial={name}
-        onSubmit={(newName) => {
+        initialName={name}
+        initialEmoji={emoji}
+        onSubmit={(newName, newEmoji) => {
           storageSet(NAME_KEY, newName);
+          storageSet(EMOJI_KEY, newEmoji);
           setName(newName);
+          setEmoji(newEmoji);
           setEditingName(false);
         }}
       />
@@ -149,13 +186,20 @@ export function Phone() {
         <ConnectionBanner connected={connected} />
         <h1 className="logo">Sanapeli</h1>
         <p>
-          Hei, <strong>{name}</strong>!{" "}
+          Hei, {emoji} <strong>{name}</strong>!{" "}
           <button className="link" onClick={() => setEditingName(true)}>
             Vaihda nimi
           </button>
         </p>
         <PlayerChips players={state.players} youId={id} />
         <p className="mode-badge">{modeLabel(state.settings)}</p>
+        <button
+          className={`ready-button ${you?.ready ? "active" : ""}`}
+          onClick={() => send({ type: "ready", ready: !you?.ready })}
+          disabled={!connected}
+        >
+          {you?.ready ? "✓ Olet valmis" : "Olen valmis"}
+        </button>
         <button className="primary big" onClick={() => send({ type: "start" })} disabled={!connected}>
           Aloita kierros
         </button>
@@ -168,16 +212,38 @@ export function Phone() {
     );
   }
 
+  if (state.phase === "results" && state.results && revealing) {
+    const { startsAt, endsAt } = state.results.reveal!;
+    return (
+      <main className="screen center">
+        <ConnectionBanner connected={connected} />
+        <h2>Aika loppui!</h2>
+        <p className="lead">Katso isoa ruutua – tulokset paljastetaan siellä.</p>
+        <div className="reveal-wait" aria-hidden>
+          <div style={{ animationDuration: `${endsAt - startsAt}ms`, animationDelay: `${startsAt - (Date.now() + clockOffset)}ms` }} />
+        </div>
+      </main>
+    );
+  }
+
   if (state.phase === "results" && state.results) {
+    const nightOver = state.results.night?.final;
     return (
       <main className="screen">
         <ConnectionBanner connected={connected} />
         <header className="bar">
           <h2>Kierros {state.results.round}</h2>
           <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
-            Uusi kierros
+            {nightOver ? "Uusi peli-ilta" : "Uusi kierros"}
           </button>
         </header>
+        <button
+          className={`ready-button ${you?.ready ? "active" : ""}`}
+          onClick={() => send({ type: "ready", ready: !you?.ready })}
+          disabled={!connected}
+        >
+          {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
+        </button>
         <p className="mode-badge">Seuraava kierros: {modeLabel(state.settings)}</p>
         <Results key={state.results.round} results={state.results} youId={id} />
       </main>
@@ -198,6 +264,7 @@ export function Phone() {
     display = result.ok ? (
       <span className="good">
         {result.word.toUpperCase()} +{result.points}
+        {result.boosted && " ★"}
       </span>
     ) : (
       <span className={result.reason === "already-found" ? "meh" : "bad"}>
@@ -218,6 +285,7 @@ export function Phone() {
           {score} p · {words.length} sanaa
         </span>
       </header>
+      {twist && <TwistBadge twist={twist} active={rushOn} />}
       <div className="word-display">{display}</div>
       <div className={`board-area ${beforeStart ? "waiting" : ""}`}>
         <Grid
@@ -227,13 +295,14 @@ export function Phone() {
           flashKey={feedback?.id}
           onPathChange={setPath}
           onSubmit={(submitted) => send({ type: "submit", path: submitted })}
+          golden={twist?.type === "golden" && !beforeStart ? twist.cell : undefined}
         />
         {beforeStart && <Countdown remainingMs={state.startsAt - now} />}
         {timeUp && <div className="overlay-text">Aika loppui!</div>}
       </div>
       <ul className="found">
         {[...words].reverse().map((word) => (
-          <li key={word.word}>
+          <li key={word.word} className={word.boosted ? "boosted" : ""}>
             {word.word}
             <small>{word.points}</small>
           </li>

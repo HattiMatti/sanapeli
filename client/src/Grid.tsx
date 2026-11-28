@@ -11,9 +11,25 @@ interface GridProps {
   flashKey?: number;
   onPathChange?: (path: number[]) => void;
   onSubmit?: (path: number[]) => void;
+  /** The golden tile of a party round. */
+  golden?: number;
+  /** A read-only path to highlight, for the results show. */
+  trace?: number[];
+  /** Letters flip in one by one over this many ms, for the start of a party round. */
+  flipInMs?: number;
 }
 
-export function Grid({ board, disabled = false, flash = null, flashKey, onPathChange, onSubmit }: GridProps) {
+export function Grid({
+  board,
+  disabled = false,
+  flash = null,
+  flashKey,
+  onPathChange,
+  onSubmit,
+  golden,
+  trace,
+  flipInMs,
+}: GridProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<number[]>([]);
   const pointerRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -79,6 +95,11 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
   }
 
   const center = (cell: number) => `${(cell % size) + 0.5},${Math.floor(cell / size) + 0.5}`;
+  const shown = trace ?? path;
+  const cellClass = (cell: number) =>
+    ["cell", shown.includes(cell) && "selected", shown[shown.length - 1] === cell && "head", golden === cell && "golden", flipInMs && "flip"]
+      .filter(Boolean)
+      .join(" ");
 
   return (
     <div className="grid-frame" style={{ "--size": size } as CSSProperties}>
@@ -93,13 +114,17 @@ export function Grid({ board, disabled = false, flash = null, flashKey, onPathCh
         onContextMenu={(event) => event.preventDefault()}
       >
         {board.map((letter, cell) => (
-          <div key={cell} className={`cell ${path.includes(cell) ? "selected" : ""} ${path[path.length - 1] === cell ? "head" : ""}`}>
+          <div
+            key={cell}
+            className={cellClass(cell)}
+            style={flipInMs ? { animationDelay: `${Math.round((((cell * 7) % board.length) / board.length) * flipInMs)}ms` } : undefined}
+          >
             {letter.toUpperCase()}
           </div>
         ))}
-        {path.length > 1 && (
+        {shown.length > 1 && (
           <svg className="trail" viewBox={`0 0 ${size} ${size}`} aria-hidden>
-            <polyline points={path.map(center).join(" ")} />
+            <polyline points={shown.map(center).join(" ")} />
           </svg>
         )}
       </div>

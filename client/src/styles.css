@@ -944,6 +944,428 @@ a {
     opacity: 0;
   }
 }
+/* Lobby extras */
+
+.lobby-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px 6vw;
+  width: 100%;
+}
+.lobby-columns section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.lobby-columns section:last-child {
+  flex: 1 1 520px;
+  max-width: 760px;
+}
+
+.emoji-label {
+  color: var(--muted);
+}
+.emoji-picker {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.emoji-picker button {
+  padding: 0;
+  aspect-ratio: 1;
+  font-size: 1.4rem;
+  background: var(--panel);
+  border-radius: 10px;
+}
+.emoji-picker button.active {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.chip-ready {
+  color: var(--good);
+  font-weight: 800;
+}
+.ready-button {
+  background: var(--panel-2);
+  border: 2px solid var(--good);
+  color: var(--good);
+  font-weight: 700;
+}
+.ready-button.active {
+  background: var(--good);
+  color: var(--accent-text);
+}
+.ready-tag {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--good);
+}
+.all-ready {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--good);
+  animation: pulse 1.5s infinite;
+}
+.avatar.emoji {
+  font-size: 2.9rem;
+  font-weight: 400;
+}
+.mode-hint {
+  margin: 0;
+  max-width: 32em;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Twists */
+
+.twist-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  text-align: left;
+}
+.twist-badge strong {
+  display: block;
+  color: var(--accent);
+}
+.twist-detail {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.twist-icon {
+  flex: none;
+  width: 2em;
+  height: 2em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 900;
+}
+.twist-badge.active {
+  box-shadow: inset 0 0 0 3px var(--bad);
+  animation: pulse 0.8s infinite;
+}
+.twist-badge.active strong {
+  color: var(--bad);
+}
+.twist-intro {
+  animation: pop 600ms ease-out;
+}
+.twist-intro .twist-badge {
+  font-size: 1.3rem;
+}
+.twist-kicker {
+  margin: 0 0 8px;
+  text-align: center;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+}
+.cell.golden {
+  background: linear-gradient(135deg, #ffe08a, #f5b700);
+  box-shadow: 0 4px 0 #b88900, 0 0 18px rgba(255, 209, 102, 0.8);
+}
+.cell.golden.selected {
+  background: #ffb703;
+}
+.cell.flip {
+  animation: flip-in 450ms ease-out both;
+}
+.found li.boosted,
+.word-list li.boosted {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bump.boosted i {
+  background: var(--accent);
+}
+
+/* Game night */
+
+.night-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  font-weight: 600;
+}
+.night-banner.final {
+  background: linear-gradient(135deg, #3a2f00, var(--panel-2));
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-size: 1.15rem;
+}
+.night-banner strong {
+  color: var(--accent);
+}
+.night-banner .trophy {
+  font-size: 2rem;
+}
+.night-longest {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.reveal-wait {
+  width: min(100%, 320px);
+  height: 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.reveal-wait div {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation: fill linear forwards;
+}
+
+/* Party round on the host */
+
+.host-play.party {
+  gap: 2.5dvh;
+}
+.party-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4vw;
+  width: 100%;
+}
+.party-stage .grid-frame {
+  width: min(56dvh, 48vw);
+}
+.party-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3dvh;
+  max-width: 420px;
+}
+.party .timer-ring {
+  width: min(32dvh, 30vw);
+}
+.party .ring-time {
+  font-size: min(8.5dvh, 8vw);
+}
+.party .timer-ring .countdown {
+  font-size: min(13dvh, 12vw);
+}
+.timer-ring.rush .ring-progress {
+  stroke: var(--bad);
+}
+.host-play.rush {
+  box-shadow: inset 0 0 120px rgba(255, 93, 115, 0.35);
+  animation: rush-glow 1s ease-in-out infinite alternate;
+}
+.party .player-card {
+  width: 140px;
+  padding: 14px 10px 12px;
+  gap: 4px;
+}
+.party .avatar {
+  width: 58px;
+  height: 58px;
+  font-size: 1.8rem;
+}
+.party .player-count {
+  font-size: 1.9rem;
+}
+
+/* Results show */
+
+.screen.host.reveal {
+  gap: 24px;
+}
+.reveal-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5vw;
+}
+.reveal-stage .grid-frame {
+  width: min(62dvh, 45vw);
+}
+.reveal-panel,
+.reveal-wide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  animation: award-in 450ms ease-out;
+}
+.reveal-panel {
+  width: min(520px, 40vw);
+}
+.reveal-wide {
+  flex: 1;
+  justify-content: center;
+}
+.reveal-title {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  color: var(--accent);
+}
+.reveal-kicker {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.reveal-player {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 2.2rem;
+  font-weight: 800;
+}
+.reveal-word {
+  min-height: 1.2em;
+  font-size: clamp(2.5rem, 5vw, 4.2rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  word-break: break-all;
+}
+.reveal-word.missed-word {
+  color: var(--meh);
+}
+.reveal-points {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--good);
+  animation: pop 500ms ease-out;
+}
+.reveal-panel .awards {
+  width: 100%;
+  font-size: 1.4rem;
+}
+.reveal-ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: min(720px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reveal-ranking li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  background: var(--panel);
+  font-size: 1.6rem;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateX(-40px);
+  transition: opacity 350ms, transform 350ms;
+}
+.reveal-ranking li.shown {
+  opacity: 1;
+  transform: none;
+}
+.reveal-ranking li.first.shown {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.reveal-ranking .avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 1.6rem;
+}
+.reveal-ranking .place {
+  width: 1.6em;
+  color: var(--muted);
+}
+.reveal-ranking .name {
+  flex: 1;
+  text-align: left;
+}
+.reveal-ranking .points {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.champion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.champion .trophy {
+  font-size: 7rem;
+  animation: pop 900ms ease-out;
+}
+.champion-name {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 3.4rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  top: -20px;
+  width: 12px;
+  height: 18px;
+  border-radius: 3px;
+  animation: fall linear 3;
+}
+
+@keyframes flip-in {
+  from {
+    transform: rotateY(90deg) scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes rush-glow {
+  to {
+    box-shadow: inset 0 0 220px rgba(255, 93, 115, 0.55);
+  }
+}
+@keyframes fall {
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
 @keyframes pulse {
   50% {
     opacity: 0.55;

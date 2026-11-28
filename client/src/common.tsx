@@ -1,13 +1,96 @@
 import { useState } from "react";
-import type { PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
+import type { NightStatus, PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
+import { rankingOrder } from "../../shared/reveal.ts";
 import type { GameSettings } from "../../shared/rules.ts";
+import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, type Twist } from "../../shared/twists.ts";
 
 export function minutesLabel(seconds: number): string {
   return `${seconds / 60} min`;
 }
 
-export function modeLabel({ size, minLength, seconds }: GameSettings): string {
-  return `${size}×${size} · lyhin sana ${minLength} kirjainta · ${minutesLabel(seconds)}`;
+export function nightRoundsLabel(rounds: number): string {
+  return rounds === 0 ? "Vapaa" : `${rounds} kierrosta`;
+}
+
+export function styleLabel({ style, nightRounds }: GameSettings): string {
+  if (style === "classic") return "Klassinen";
+  return nightRounds > 0 ? `Juhla · peli-ilta ${nightRounds} kierrosta` : "Juhla";
+}
+
+export function modeLabel(settings: GameSettings): string {
+  const { size, minLength, seconds } = settings;
+  return `${styleLabel(settings)} · ${size}×${size} · lyhin sana ${minLength} kirjainta · ${minutesLabel(seconds)}`;
+}
+
+export function twistInfo(twist: Twist): { icon: string; title: string; detail: string } {
+  switch (twist.type) {
+    case "golden":
+      return { icon: "★", title: "Kultainen kirjain", detail: `Kultaisen kirjaimen kautta kulkevat sanat: ${GOLDEN_MULTIPLIER}× pisteet` };
+    case "rush":
+      return { icon: "⚡", title: "Loppukiri", detail: `Viimeiset ${twist.ms / 1000} sekuntia: ${RUSH_MULTIPLIER}× pisteet` };
+    case "letter": {
+      const letter = twist.letter.toUpperCase();
+      return { icon: letter, title: `Alkukirjain ${letter}`, detail: `${letter}-kirjaimella alkavat sanat: +${LETTER_BONUS} pistettä` };
+    }
+  }
+}
+
+export function TwistBadge({ twist, active = false }: { twist: Twist; active?: boolean }) {
+  const { icon, title, detail } = twistInfo(twist);
+  return (
+    <div className={`twist-badge ${active ? "active" : ""}`}>
+      <span className="twist-icon">{icon}</span>
+      <span>
+        <strong>{active ? "TUPLAPISTEET NYT!" : title}</strong>
+        <span className="twist-detail">{detail}</span>
+      </span>
+    </div>
+  );
+}
+
+const AVATAR_COLORS = ["#ff5d73", "#3ddc97", "#4cc9f0", "#ffd166", "#b388ff", "#f4a259", "#06d6a0", "#ff8fab"];
+
+export function avatarColor(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+export function Avatar({ player }: { player: { id: string; name: string; emoji: string } }) {
+  return (
+    <div className={`avatar ${player.emoji ? "emoji" : ""}`} style={{ background: avatarColor(player.id) }}>
+      {player.emoji || player.name.charAt(0).toUpperCase()}
+    </div>
+  );
+}
+
+export function NightBanner({ night }: { night: NightStatus }) {
+  const longest = night.longestWord && (
+    <span className="night-longest">
+      Illan pisin sana: <strong>{night.longestWord.word.toUpperCase()}</strong> ({night.longestWord.name})
+    </span>
+  );
+  if (!night.final) {
+    return (
+      <div className="night-banner">
+        <span>
+          Peli-ilta · kierros {night.round}/{night.of}
+        </span>
+        {longest}
+      </div>
+    );
+  }
+  return (
+    <div className="night-banner final">
+      <span className="trophy">🏆</span>
+      <span>
+        Illan voittaja{night.champions.length > 1 ? "t" : ""}:{" "}
+        <strong>{night.champions.map((champion) => champion.name).join(" & ") || "–"}</strong>
+        {night.champions[0] && ` · ${night.champions[0].total} p`}
+      </span>
+      {longest}
+    </div>
+  );
 }
 
 export function formatTime(ms: number): string {
@@ -35,7 +118,9 @@ export function PlayerChips({ players, youId }: { players: PlayerSummary[]; youI
     <ul className="chips">
       {players.map((player) => (
         <li key={player.id} className={`chip ${player.connected ? "" : "offline"} ${player.id === youId ? "you" : ""}`}>
+          {player.emoji && <span>{player.emoji}</span>}
           {player.name}
+          {player.ready && <span className="chip-ready">✓</span>}
           {player.total > 0 && <span className="chip-score">{player.total}</span>}
         </li>
       ))}
@@ -43,7 +128,8 @@ export function PlayerChips({ players, youId }: { players: PlayerSummary[]; youI
   );
 }
 
-function Awards({ awards, youId }: { awards: RoundAwards; youId?: string }) {
+export function Awards({ awards, youId, only }: { awards: RoundAwards; youId?: string; only?: keyof RoundAwards }) {
+  if (only) awards = { mostWords: null, longestWord: null, [only]: awards[only] };
   const items: { key: string; icon: string; title: string; winners: { id: string; name: string }[]; detail: string }[] = [];
   if (awards.mostWords) {
     const { count, winners } = awards.mostWords;
@@ -82,9 +168,11 @@ export function Results({ results, youId, big = false }: { results: RoundResults
   const [openId, setOpenId] = useState<string | null>(youId ?? results.players[0]?.id ?? null);
   return (
     <div className={`results ${big ? "big" : ""}`}>
+      {results.night && <NightBanner night={results.night} />}
+      {results.twist && <TwistBadge twist={results.twist} />}
       {results.awards && <Awards awards={results.awards} youId={youId} />}
       <ol className="ranking">
-        {results.players.map((player, index) => {
+        {rankingOrder(results).map((player, index) => {
           const open = big || player.id === openId;
           return (
             <li key={player.id} className={player.id === youId ? "you" : ""}>
@@ -98,7 +186,11 @@ export function Results({ results, youId, big = false }: { results: RoundResults
                 <ul className="word-list">
                   {player.words.length === 0 && <li className="muted">Ei sanoja</li>}
                   {player.words.map((word) => (
-                    <li key={word.word} className={word.shared ? "shared" : ""} title={word.shared ? "Joku muukin löysi" : undefined}>
+                    <li
+                      key={word.word}
+                      className={word.shared ? "shared" : word.boosted ? "boosted" : ""}
+                      title={word.shared ? "Joku muukin löysi" : word.boosted ? "Erikoisuuden bonus" : undefined}
+                    >
                       {word.word}
                       <small>{word.points}</small>
                     </li>

@@ -93,6 +93,30 @@ export const sounds = {
     [523, 659, 784].forEach((frequency, index) => tone(frequency, index * 0.12, 0.2, { type: "triangle", volume: 0.2 }));
     tone(1047, 0.36, 0.6, { type: "triangle", volume: 0.22 });
   },
+  /** Fast soft taps that build up while the letters flip in. */
+  drumroll(seconds: number) {
+    const hits = Math.floor(seconds / 0.07);
+    for (let hit = 0; hit < hits; hit++) {
+      tone(140 + Math.random() * 30, hit * 0.07, 0.05, { type: "square", volume: 0.03 + (0.06 * hit) / hits });
+    }
+  },
+  rush() {
+    [0, 0.18, 0.36].forEach((startIn) => tone(880, startIn, 0.12, { type: "square", volume: 0.12, slideTo: 1320 }));
+  },
+  /** One step of a word being traced; climbs with each letter. */
+  letter(index: number) {
+    tone(440 * 2 ** (Math.min(index, 14) / 12), 0, 0.12, { type: "triangle", volume: 0.18 });
+  },
+  groan() {
+    tone(392, 0, 0.3, { type: "sawtooth", volume: 0.08, slideTo: 370 });
+    tone(370, 0.32, 0.3, { type: "sawtooth", volume: 0.08, slideTo: 349 });
+    tone(349, 0.64, 0.8, { type: "sawtooth", volume: 0.08, slideTo: 262 });
+  },
+  fanfare() {
+    const notes = [523, 523, 523, 659, 784, 659, 784, 1047];
+    const times = [0, 0.15, 0.3, 0.45, 0.75, 0.9, 1.05, 1.3];
+    notes.forEach((frequency, index) => tone(frequency, times[index], index === notes.length - 1 ? 0.9 : 0.14, { type: "triangle", volume: 0.24 }));
+  },
 };
 
 export type AudioStatus = "waiting" | "running" | "blocked";

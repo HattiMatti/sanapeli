@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COUNTDOWN_MS, DEFAULT_SETTINGS } from "../shared/rules.ts";
+import { COUNTDOWN_MS, DEFAULT_SETTINGS, type GameSettings } from "../shared/rules.ts";
+import type { Twist } from "../shared/twists.ts";
 import { Dictionary } from "./dictionary.ts";
 import { Game, cleanName, type Clock } from "./game.ts";
 
 const ROUND_MS = DEFAULT_SETTINGS.seconds * 1000;
+const CLASSIC = { ...DEFAULT_SETTINGS, style: "classic" } as const;
+const PARTY = { ...DEFAULT_SETTINGS, style: "party" } as const;
 
 // t a l o
 // k i s s
@@ -37,12 +40,13 @@ function fakeClock() {
   };
 }
 
-function setup() {
+function setup(settings: GameSettings = CLASSIC, twist?: Twist | null) {
   const time = fakeClock();
   const game = new Game(new Dictionary(["talo", "tali", "kissa", "kisu"]), () => {}, time.clock);
   game.join("a", "Aino");
   game.join("b", "Bertta");
-  game.start(BOARD);
+  game.changeSettings(settings);
+  game.start(BOARD, twist);
   return { game, time };
 }
 
@@ -54,7 +58,7 @@ test("no submissions during the countdown", () => {
 test("submissions are validated", () => {
   const { game, time } = setup();
   time.advance(COUNTDOWN_MS);
-  assert.deepEqual(game.submit("a", TALO), { ok: true, word: "talo", points: 4 });
+  assert.deepEqual(game.submit("a", TALO), { ok: true, word: "talo", points: 4, boosted: false });
   assert.equal(game.submit("a", TALO).ok, false);
   assert.deepEqual(game.submit("a", [0, 1]), { ok: false, word: "ta", reason: "too-short" });
   assert.deepEqual(game.submit("a", [0, 2]), { ok: false, word: "", reason: "invalid-path" });
@@ -93,7 +97,7 @@ test("shared words score one point and totals carry over", () => {
 
   game.start(BOARD);
   assert.equal(game.players.get("a")!.total, 5);
-  assert.equal(game.players.get("a")!.words.length, 0);
+  assert.equal(game.players.get("a")!.finds.length, 0);
 });
 
 test("settings change only between rounds and set the minimum word length", () => {
@@ -101,15 +105,15 @@ test("settings change only between rounds and set the minimum word length", () =
   const game = new Game(new Dictionary(["talo", "tali", "kissa", "kisu", "tai"]), () => {}, time.clock);
   game.join("a", "Aino");
 
-  game.changeSettings({ size: 5, minLength: 5, seconds: 300 });
-  assert.deepEqual(game.settings, { size: 5, minLength: 5, seconds: 300 });
-  game.changeSettings({ size: 7, minLength: 5, seconds: 300 });
-  assert.deepEqual(game.settings, { size: 5, minLength: 5, seconds: 300 }, "invalid modes are ignored");
+  game.changeSettings({ ...CLASSIC, size: 5, minLength: 5, seconds: 300 });
+  assert.deepEqual(game.settings, { ...CLASSIC, size: 5, minLength: 5, seconds: 300 });
+  game.changeSettings({ ...CLASSIC, size: 7, minLength: 5, seconds: 300 });
+  assert.deepEqual(game.settings, { ...CLASSIC, size: 5, minLength: 5, seconds: 300 }, "invalid modes are ignored");
 
-  game.changeSettings({ size: 4, minLength: 4, seconds: 60 });
+  game.changeSettings({ ...CLASSIC, size: 4, minLength: 4, seconds: 60 });
   game.start(BOARD);
-  game.changeSettings({ size: 6, minLength: 3, seconds: 180 });
-  assert.deepEqual(game.settings, { size: 4, minLength: 4, seconds: 60 }, "no changes during a round");
+  game.changeSettings({ ...CLASSIC, size: 6, minLength: 3, seconds: 180 });
+  assert.deepEqual(game.settings, { ...CLASSIC, size: 4, minLength: 4, seconds: 60 }, "no changes during a round");
 
   time.advance(COUNTDOWN_MS);
   assert.deepEqual(game.submit("a", [0, 1, 5]), { ok: false, word: "tai", reason: "too-short" });
@@ -120,7 +124,7 @@ test("the round lasts as long as the chosen mode says", () => {
   const time = fakeClock();
   const game = new Game(new Dictionary(["talo"]), () => {}, time.clock);
   game.join("a", "Aino");
-  game.changeSettings({ size: 4, minLength: 3, seconds: 60 });
+  game.changeSettings({ ...CLASSIC, size: 4, minLength: 3, seconds: 60 });
   game.start(BOARD);
   assert.equal(game.endsAt - game.startsAt, 60_000);
   time.advance(COUNTDOWN_MS + 60_000);
@@ -131,7 +135,7 @@ test("the round lasts as long as the chosen mode says", () => {
 
 test("generated boards follow the chosen size", () => {
   const game = new Game(new Dictionary(["talo"]), () => {}, fakeClock().clock);
-  game.changeSettings({ size: 6, minLength: 3, seconds: 180 });
+  game.changeSettings({ ...CLASSIC, size: 6, minLength: 3, seconds: 180 });
   game.start();
   assert.equal(game.board!.length, 36);
   assert.equal(game.stateFor(null, "").settings.size, 6);
@@ -167,6 +171,112 @@ test("disconnected players without points are dropped when a round starts", () =
   game.setConnected("b", false);
   game.start(BOARD);
   assert.deepEqual([...game.players.keys()], ["a"]);
+});
+
+test("classic rounds have no twist and no results show", () => {
+  const { game, time } = setup(CLASSIC);
+  assert.equal(game.twist, null);
+  time.advance(COUNTDOWN_MS + ROUND_MS + 1_000);
+  assert.equal(game.results!.reveal, null);
+  assert.equal(game.results!.night, null);
+});
+
+test("party twists boost unique words but shared words still score one point", () => {
+  const { game, time } = setup(PARTY, { type: "golden", cell: 5 });
+  time.advance(COUNTDOWN_MS);
+  assert.deepEqual(game.submit("a", TALI), { ok: true, word: "tali", points: 8, boosted: true });
+  assert.deepEqual(game.submit("a", TALO), { ok: true, word: "talo", points: 4, boosted: false });
+  game.submit("a", KISSA);
+  game.submit("b", KISSA);
+  assert.equal(game.stateFor(null, "").players[1].lastWordBoosted, true);
+  time.advance(ROUND_MS + 1_000);
+
+  const aino = game.results!.players.find((player) => player.id === "a")!;
+  assert.deepEqual(
+    aino.words.map((word) => [word.word, word.points, word.boosted, word.shared]),
+    [["tali", 8, true, false], ["talo", 4, false, false], ["kissa", 1, false, true]],
+  );
+  assert.deepEqual(aino.words[0].path, TALI);
+});
+
+test("party results come with a show that phones wait for, and the host can skip it", () => {
+  const { game, time } = setup(PARTY, null);
+  time.advance(COUNTDOWN_MS);
+  game.submit("a", KISSA);
+  time.advance(ROUND_MS + 1_000);
+  const reveal = game.results!.reveal!;
+  assert.equal(reveal.endsAt > reveal.startsAt, true);
+  time.advance(1_000);
+  game.skipReveal();
+  assert.equal(game.results!.reveal!.endsAt, reveal.startsAt + 1_000);
+});
+
+test("a game night counts rounds, crowns a champion and then starts over", () => {
+  const { game, time } = setup({ ...PARTY, nightRounds: 3 }, null);
+  const playRound = (finds: [string, number[]][]) => {
+    time.advance(COUNTDOWN_MS);
+    for (const [id, path] of finds) game.submit(id, path);
+    time.advance(ROUND_MS + 1_000);
+  };
+
+  assert.deepEqual(game.stateFor(null, "").night, { round: 1, of: 3 });
+  playRound([["a", TALO]]);
+  assert.deepEqual(game.results!.night, {
+    round: 1,
+    of: 3,
+    final: false,
+    champions: [],
+    longestWord: { id: "a", name: "Aino", word: "talo" },
+  });
+  game.start(BOARD, null);
+  playRound([["b", KISSA]]);
+  game.start(BOARD, null);
+  playRound([["a", TALI]]);
+
+  const night = game.results!.night!;
+  assert.equal(night.final, true);
+  assert.deepEqual(night.champions, [{ id: "a", name: "Aino", emoji: "", total: 8 }]);
+  assert.deepEqual(night.longestWord, { id: "b", name: "Bertta", word: "kissa" });
+
+  game.start(BOARD, null);
+  assert.deepEqual(game.stateFor(null, "").night, { round: 1, of: 3 }, "a new night begins");
+  assert.equal(game.players.get("a")!.total, 0);
+});
+
+test("a classic round after a finished night starts from zero too", () => {
+  const { game, time } = setup({ ...PARTY, nightRounds: 3 }, null);
+  for (let round = 0; round < 3; round++) {
+    if (round > 0) game.start(BOARD, null);
+    time.advance(COUNTDOWN_MS);
+    game.submit("a", TALO);
+    time.advance(ROUND_MS + 1_000);
+  }
+  assert.equal(game.results!.night!.final, true);
+  game.changeSettings(CLASSIC);
+  game.start(BOARD);
+  assert.equal(game.players.get("a")!.total, 0);
+  assert.equal(game.stateFor(null, "").night, null);
+});
+
+test("changing the night length starts a fresh night", () => {
+  const { game, time } = setup({ ...PARTY, nightRounds: 3 }, null);
+  time.advance(COUNTDOWN_MS + ROUND_MS + 1_000);
+  game.changeSettings({ ...PARTY, nightRounds: 5 });
+  game.start(BOARD, null);
+  assert.deepEqual(game.stateFor(null, "").night, { round: 1, of: 5 });
+});
+
+test("players pick an avatar and get ready in the lobby", () => {
+  const game = new Game(new Dictionary(["talo"]), () => {}, fakeClock().clock);
+  game.join("a", "Aino", "🦊");
+  game.join("b", "Bertta", "<script>");
+  game.setReady("a", true);
+  const [aino, bertta] = game.stateFor(null, "").players;
+  assert.deepEqual([aino.emoji, aino.ready, bertta.emoji, bertta.ready], ["🦊", true, "", false]);
+  game.start(BOARD);
+  assert.equal(game.stateFor(null, "").players[0].ready, false, "ready resets when the round starts");
+  game.setReady("a", true);
+  assert.equal(game.players.get("a")!.ready, false, "no readying mid-round");
 });
 
 test("names are trimmed and limited", () => {
