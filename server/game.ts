@@ -206,6 +206,7 @@ export class Game {
       connected: player.connected,
       total: player.total,
       wordCount: player.words.length,
+      lastWordLength: player.words.at(-1)?.length ?? 0,
     }));
     const you = playerId ? this.players.get(playerId) : undefined;
     return {

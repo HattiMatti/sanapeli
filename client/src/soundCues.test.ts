@@ -8,8 +8,8 @@ const START = 1_000_000;
 const STARTS_AT = START + COUNTDOWN_MS;
 const ENDS_AT = STARTS_AT + ROUND_MS;
 
-function player(id: string, wordCount = 0): PlayerSummary {
-  return { id, name: id, connected: true, total: 0, wordCount };
+function player(id: string, wordCount = 0, lastWordLength = wordCount ? 4 : 0): PlayerSummary {
+  return { id, name: id, connected: true, total: 0, wordCount, lastWordLength };
 }
 
 function state(phase: GameState["phase"], players: PlayerSummary[], round = 1): GameState {
@@ -61,6 +61,14 @@ test("a whole round sounds right", () => {
     "timeUp@183",
     "results@183.8",
   ]);
+});
+
+test("a long find gets a fanfare instead of the plain word sound", () => {
+  const before = snapshot(state("playing", [player("a", 2), player("b", 1)]), STARTS_AT + 60_000);
+  const short = snapshot(state("playing", [player("a", 3, 6), player("b", 1)]), STARTS_AT + 60_200);
+  const long = snapshot(state("playing", [player("a", 2), player("b", 2, 9)]), STARTS_AT + 60_200);
+  assert.deepEqual(soundCues(before, short), ["word"]);
+  assert.deepEqual(soundCues(before, long), ["found9"]);
 });
 
 test("reconnecting or reloading mid-round stays quiet", () => {

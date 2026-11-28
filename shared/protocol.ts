@@ -8,6 +8,8 @@ export interface PlayerSummary {
   connected: boolean;
   total: number;
   wordCount: number;
+  /** Letters in the player's latest word this round, 0 before the first find. The word stays secret until results. */
+  lastWordLength: number;
 }
 
 export interface FoundWord {

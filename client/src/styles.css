@@ -803,13 +803,44 @@ a {
 }
 .bump {
   position: absolute;
-  top: 10px;
-  right: 14px;
-  font-size: 1.4rem;
-  font-weight: 900;
-  color: var(--good);
+  top: 6px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
   pointer-events: none;
-  animation: bump-up 900ms ease-out forwards;
+  animation: bump-up 1200ms ease-out forwards;
+}
+.bump i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--good);
+}
+.announcement {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 28px 12px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--accent), 0 12px 40px rgb(0 0 0 / 0.5);
+  font-size: 1.8rem;
+  white-space: nowrap;
+  animation: announce 3000ms ease-out forwards;
+}
+.announcement .avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 1.8rem;
+}
+.announcement strong {
+  color: var(--accent);
 }
 
 .host-columns {
@@ -893,6 +924,23 @@ a {
   }
   to {
     transform: translateY(-30px);
+    opacity: 0;
+  }
+}
+@keyframes announce {
+  from {
+    transform: translate(-50%, -140%);
+  }
+  12% {
+    transform: translate(-50%, 0) scale(1.08);
+  }
+  20%,
+  85% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, 0);
     opacity: 0;
   }
 }

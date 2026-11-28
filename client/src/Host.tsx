@@ -5,7 +5,15 @@ import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
 import { BOARD_SIZES, MIN_LENGTH_OPTIONS, type GameSettings } from "../../shared/rules.ts";
 import { Attribution, ConnectionBanner, Countdown, Results, formatTime, modeLabel } from "./common.tsx";
-import { snapshot, soundCues, type SoundCue, type SoundSnapshot } from "./soundCues.ts";
+import {
+  BIG_FIND_LENGTH,
+  newFinds,
+  snapshot,
+  soundCues,
+  type Find,
+  type SoundCue,
+  type SoundSnapshot,
+} from "./soundCues.ts";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 function useQrCode(text: string | undefined): string | null {
@@ -38,7 +46,8 @@ function useHostSounds(state: GameState | null, now: number) {
     if (!previous) return;
     for (const cue of soundCues(previous, current)) {
       if (cue.startsWith("tick")) sounds.tick(Number(cue.slice(4)));
-      else sounds[cue as Exclude<SoundCue, `tick${number}`>]();
+      else if (cue.startsWith("found")) sounds.found(Number(cue.slice(5)));
+      else sounds[cue as Exclude<SoundCue, `tick${number}` | `found${number}`>]();
     }
   });
 }
@@ -165,6 +174,7 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
         countdownMs={beforeStart ? state.startsAt - now : 0}
         timeUp={timeUp}
       />
+      <FindAnnouncement players={state.players} />
       <ul className="player-cards">
         {state.players.map((player) => (
           <PlayerCard key={player.id} player={player} leading={topCount > 0 && player.wordCount === topCount} />
@@ -248,12 +258,46 @@ function PlayerCard({ player, leading = false, live = true }: { player: PlayerSu
         </div>
       )}
       {live && bump > 0 && (
-        <div className="bump" key={`bump-${bump}`}>
-          +1
+        <div className="bump" key={`bump-${bump}`} aria-label={`${player.lastWordLength} kirjainta`}>
+          {Array.from({ length: player.lastWordLength }, (_, index) => (
+            <i key={index} />
+          ))}
         </div>
       )}
       {player.total > 0 && <div className="player-total">{player.total} p</div>}
     </li>
+  );
+}
+
+const ANNOUNCEMENT_MS = 3_000;
+
+/** Calls out long finds by length only, so nobody can copy the word. Mounted with the round, so a reload stays quiet. */
+function FindAnnouncement({ players }: { players: PlayerSummary[] }) {
+  const previous = useRef(players);
+  const [announcement, setAnnouncement] = useState<(Find & { key: number }) | null>(null);
+
+  useEffect(() => {
+    const [best] = newFinds(previous.current, players)
+      .filter((find) => find.length >= BIG_FIND_LENGTH)
+      .sort((a, b) => b.length - a.length);
+    previous.current = players;
+    if (best) setAnnouncement((current) => ({ ...best, key: (current?.key ?? 0) + 1 }));
+  }, [players]);
+
+  useEffect(() => {
+    if (!announcement) return;
+    const timer = setTimeout(() => setAnnouncement(null), ANNOUNCEMENT_MS);
+    return () => clearTimeout(timer);
+  }, [announcement]);
+
+  if (!announcement) return null;
+  return (
+    <div className="announcement" key={announcement.key} role="status">
+      <Avatar player={announcement.player} />
+      <span>
+        <strong>{announcement.player.name}</strong> löysi {announcement.length}-kirjaimisen sanan!
+      </span>
+    </div>
   );
 }
 
