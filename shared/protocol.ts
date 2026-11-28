@@ -1,0 +1,65 @@
+import type { Board } from "./rules.ts";
+
+export type Phase = "lobby" | "playing" | "results";
+
+export interface PlayerSummary {
+  id: string;
+  name: string;
+  connected: boolean;
+  total: number;
+  wordCount: number;
+}
+
+export interface FoundWord {
+  word: string;
+  points: number;
+}
+
+export interface ResultWord extends FoundWord {
+  shared: boolean;
+}
+
+export interface PlayerResult {
+  id: string;
+  name: string;
+  score: number;
+  total: number;
+  words: ResultWord[];
+}
+
+export interface RoundResults {
+  round: number;
+  players: PlayerResult[];
+  missed: string[];
+  possibleCount: number;
+}
+
+export interface GameState {
+  phase: Phase;
+  round: number;
+  board: Board | null;
+  /** Server timestamps in ms. Input opens at startsAt and closes at endsAt. */
+  startsAt: number;
+  endsAt: number;
+  players: PlayerSummary[];
+  you: { id: string; words: FoundWord[] } | null;
+  results: RoundResults | null;
+  joinUrl: string;
+}
+
+export type RejectReason = "not-playing" | "invalid-path" | "too-short" | "not-a-word" | "already-found";
+
+export type SubmitResult =
+  | { ok: true; word: string; points: number }
+  | { ok: false; word: string; reason: RejectReason };
+
+export type ClientMessage =
+  | { type: "join"; playerId: string; name: string }
+  | { type: "watch" }
+  | { type: "start" }
+  | { type: "submit"; path: number[] }
+  | { type: "reset-scores" };
+
+export type ServerMessage =
+  | { type: "state"; state: GameState; serverNow: number }
+  | { type: "submitted"; result: SubmitResult };

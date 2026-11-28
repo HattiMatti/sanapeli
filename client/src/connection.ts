@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ClientMessage, GameState, ServerMessage, SubmitResult } from "../../shared/protocol.ts";
+
+const MAX_RETRY_MS = 4_000;
+
+export interface Feedback {
+  result: SubmitResult;
+  id: number;
+}
+
+/** A WebSocket that reconnects on its own and re-sends `hello` every time it opens. */
+export function useGame(hello: ClientMessage | null) {
+  const [state, setState] = useState<GameState | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [clockOffset, setClockOffset] = useState(0);
+  const socketRef = useRef<WebSocket | null>(null);
+  const helloRef = useRef(hello);
+  helloRef.current = hello;
+  const enabled = hello !== null;
+
+  const send = useCallback((message: ClientMessage) => {
+    const socket = socketRef.current;
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let stopped = false;
+    let retries = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function connect() {
+      clearTimeout(retryTimer);
+      const protocol = location.protocol === "https:" ? "wss" : "ws";
+      const socket = new WebSocket(`${protocol}://${location.host}/ws`);
+      socketRef.current = socket;
+
+      socket.onopen = () => {
+        retries = 0;
+        setConnected(true);
+        if (helloRef.current) socket.send(JSON.stringify(helloRef.current));
+      };
+      socket.onmessage = (event) => {
+        const message = JSON.parse(event.data) as ServerMessage;
+        if (message.type === "state") {
+          setClockOffset(message.serverNow - Date.now());
+          setState(message.state);
+        } else if (message.type === "submitted") {
+          setFeedback((previous) => ({ result: message.result, id: (previous?.id ?? 0) + 1 }));
+        }
+      };
+      socket.onclose = () => {
+        if (socketRef.current !== socket) return;
+        setConnected(false);
+        if (!stopped) retryTimer = setTimeout(connect, Math.min(300 * 2 ** retries++, MAX_RETRY_MS));
+      };
+    }
+
+    // Phones drop the socket when the screen locks; reconnect as soon as they wake up.
+    function onVisible() {
+      if (document.visibilityState !== "visible") return;
+      const socket = socketRef.current;
+      if (socket?.readyState === WebSocket.OPEN || socket?.readyState === WebSocket.CONNECTING) return;
+      connect();
+    }
+
+    connect();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      clearTimeout(retryTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      const socket = socketRef.current;
+      socketRef.current = null;
+      socket?.close();
+    };
+  }, [enabled]);
+
+  const helloKey = JSON.stringify(hello);
+  useEffect(() => {
+    if (helloRef.current) send(helloRef.current);
+  }, [helloKey, send]);
+
+  return { state, connected, feedback, clockOffset, send };
+}
+
+/** Server time, re-rendering every `intervalMs` while `active`. */
+export function useServerNow(clockOffset: number, active: boolean, intervalMs = 200): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [active, intervalMs]);
+  return now + clockOffset;
+}
