@@ -1,7 +1,6 @@
 import {
   COUNTDOWN_MS,
   DEFAULT_SETTINGS,
-  ROUND_MS,
   boardSize,
   isValidPath,
   isValidSettings,
@@ -62,13 +61,11 @@ export class Game {
   private dictionary: Dictionary;
   private clock: Clock;
   private onChange: () => void;
-  private roundMs: number;
 
-  constructor(dictionary: Dictionary, onChange: () => void = () => {}, clock: Clock = systemClock, roundMs = ROUND_MS) {
+  constructor(dictionary: Dictionary, onChange: () => void = () => {}, clock: Clock = systemClock) {
     this.dictionary = dictionary;
     this.onChange = onChange;
     this.clock = clock;
-    this.roundMs = roundMs;
   }
 
   join(id: string, name: unknown): void {
@@ -91,7 +88,7 @@ export class Game {
 
   changeSettings(settings: unknown): void {
     if (this.phase === "playing" || !isValidSettings(settings)) return;
-    this.settings = { size: settings.size, minLength: settings.minLength };
+    this.settings = { size: settings.size, minLength: settings.minLength, seconds: settings.seconds };
     this.onChange();
   }
 
@@ -113,8 +110,9 @@ export class Game {
     this.phase = "playing";
     this.results = null;
     this.startsAt = this.clock.now() + COUNTDOWN_MS;
-    this.endsAt = this.startsAt + this.roundMs;
-    this.roundTimer = this.clock.setTimeout(() => this.endRound(), COUNTDOWN_MS + this.roundMs + LATE_GRACE_MS);
+    const roundMs = this.settings.seconds * 1000;
+    this.endsAt = this.startsAt + roundMs;
+    this.roundTimer = this.clock.setTimeout(() => this.endRound(), COUNTDOWN_MS + roundMs + LATE_GRACE_MS);
     this.onChange();
   }
 

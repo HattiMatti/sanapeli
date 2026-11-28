@@ -54,7 +54,7 @@ export function useGame(hello: ClientMessage | null) {
             return;
           }
           setClockOffset(message.serverNow - Date.now());
-          setState({ ...message.state, settings: message.state.settings ?? DEFAULT_SETTINGS });
+          setState({ ...message.state, settings: { ...DEFAULT_SETTINGS, ...message.state.settings } });
         } else if (message.type === "submitted") {
           setFeedback((previous) => ({ result: message.result, id: (previous?.id ?? 0) + 1 }));
         }

@@ -1,20 +1,22 @@
 export const BOARD_SIZES = [4, 5, 6] as const;
 export const MIN_LENGTH_OPTIONS = [3, 4, 5] as const;
 export type BoardSize = (typeof BOARD_SIZES)[number];
+export const ROUND_SECONDS_OPTIONS = [60, 120, 180, 300] as const;
 export type MinLength = (typeof MIN_LENGTH_OPTIONS)[number];
+export type RoundSeconds = (typeof ROUND_SECONDS_OPTIONS)[number];
 
 /** The game mode, chosen between rounds. */
 export interface GameSettings {
   size: BoardSize;
   minLength: MinLength;
+  seconds: RoundSeconds;
 }
 
-export const DEFAULT_SETTINGS: GameSettings = { size: 4, minLength: 3 };
+export const DEFAULT_SETTINGS: GameSettings = { size: 4, minLength: 3, seconds: 180 };
 
 /** The shortest word any mode allows; the word list and swipe input use this. */
 export const MIN_WORD_LENGTH: number = MIN_LENGTH_OPTIONS[0];
 export const MAX_WORD_LENGTH = 36;
-export const ROUND_MS = 180_000;
 export const COUNTDOWN_MS = 3_000;
 
 /** Letters in row-major order, lowercase. Always square. */
@@ -26,8 +28,12 @@ export function boardSize(board: Board): number {
 
 export function isValidSettings(settings: unknown): settings is GameSettings {
   if (!settings || typeof settings !== "object") return false;
-  const { size, minLength } = settings as Record<string, unknown>;
-  return (BOARD_SIZES as readonly unknown[]).includes(size) && (MIN_LENGTH_OPTIONS as readonly unknown[]).includes(minLength);
+  const { size, minLength, seconds } = settings as Record<string, unknown>;
+  return (
+    (BOARD_SIZES as readonly unknown[]).includes(size) &&
+    (MIN_LENGTH_OPTIONS as readonly unknown[]).includes(minLength) &&
+    (ROUND_SECONDS_OPTIONS as readonly unknown[]).includes(seconds)
+  );
 }
 
 export function isAdjacent(a: number, b: number, size: number): boolean {

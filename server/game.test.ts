@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COUNTDOWN_MS, ROUND_MS } from "../shared/rules.ts";
+import { COUNTDOWN_MS, DEFAULT_SETTINGS } from "../shared/rules.ts";
 import { Dictionary } from "./dictionary.ts";
 import { Game, cleanName, type Clock } from "./game.ts";
+
+const ROUND_MS = DEFAULT_SETTINGS.seconds * 1000;
 
 // t a l o
 // k i s s
@@ -99,24 +101,37 @@ test("settings change only between rounds and set the minimum word length", () =
   const game = new Game(new Dictionary(["talo", "tali", "kissa", "kisu", "tai"]), () => {}, time.clock);
   game.join("a", "Aino");
 
-  game.changeSettings({ size: 5, minLength: 5 });
-  assert.deepEqual(game.settings, { size: 5, minLength: 5 });
-  game.changeSettings({ size: 7, minLength: 5 });
-  assert.deepEqual(game.settings, { size: 5, minLength: 5 }, "invalid modes are ignored");
+  game.changeSettings({ size: 5, minLength: 5, seconds: 300 });
+  assert.deepEqual(game.settings, { size: 5, minLength: 5, seconds: 300 });
+  game.changeSettings({ size: 7, minLength: 5, seconds: 300 });
+  assert.deepEqual(game.settings, { size: 5, minLength: 5, seconds: 300 }, "invalid modes are ignored");
 
-  game.changeSettings({ size: 4, minLength: 4 });
+  game.changeSettings({ size: 4, minLength: 4, seconds: 60 });
   game.start(BOARD);
-  game.changeSettings({ size: 6, minLength: 3 });
-  assert.deepEqual(game.settings, { size: 4, minLength: 4 }, "no changes during a round");
+  game.changeSettings({ size: 6, minLength: 3, seconds: 180 });
+  assert.deepEqual(game.settings, { size: 4, minLength: 4, seconds: 60 }, "no changes during a round");
 
   time.advance(COUNTDOWN_MS);
   assert.deepEqual(game.submit("a", [0, 1, 5]), { ok: false, word: "tai", reason: "too-short" });
   assert.equal(game.submit("a", TALO).ok, true);
 });
 
+test("the round lasts as long as the chosen mode says", () => {
+  const time = fakeClock();
+  const game = new Game(new Dictionary(["talo"]), () => {}, time.clock);
+  game.join("a", "Aino");
+  game.changeSettings({ size: 4, minLength: 3, seconds: 60 });
+  game.start(BOARD);
+  assert.equal(game.endsAt - game.startsAt, 60_000);
+  time.advance(COUNTDOWN_MS + 60_000);
+  assert.equal(game.phase, "playing", "late submissions still have a moment to arrive");
+  time.advance(1_000);
+  assert.equal(game.phase, "results");
+});
+
 test("generated boards follow the chosen size", () => {
   const game = new Game(new Dictionary(["talo"]), () => {}, fakeClock().clock);
-  game.changeSettings({ size: 6, minLength: 3 });
+  game.changeSettings({ size: 6, minLength: 3, seconds: 180 });
   game.start();
   assert.equal(game.board!.length, 36);
   assert.equal(game.stateFor(null, "").settings.size, 6);

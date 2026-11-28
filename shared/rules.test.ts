@@ -29,10 +29,12 @@ test("paths must be adjacent, in range and not reuse cells", () => {
 });
 
 test("settings accept only the offered modes", () => {
-  assert.equal(isValidSettings({ size: 5, minLength: 4 }), true);
-  assert.equal(isValidSettings({ size: 7, minLength: 4 }), false);
-  assert.equal(isValidSettings({ size: 4, minLength: 2 }), false);
-  assert.equal(isValidSettings({ size: "4", minLength: 3 }), false);
+  assert.equal(isValidSettings({ size: 5, minLength: 4, seconds: 60 }), true);
+  assert.equal(isValidSettings({ size: 7, minLength: 4, seconds: 60 }), false);
+  assert.equal(isValidSettings({ size: 4, minLength: 2, seconds: 60 }), false);
+  assert.equal(isValidSettings({ size: "4", minLength: 3, seconds: 60 }), false);
+  assert.equal(isValidSettings({ size: 4, minLength: 3, seconds: 45 }), false);
+  assert.equal(isValidSettings({ size: 4, minLength: 3 }), false);
   assert.equal(isValidSettings(null), false);
 });
 

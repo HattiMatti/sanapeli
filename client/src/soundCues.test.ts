@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GameState, PlayerSummary } from "../../shared/protocol.ts";
-import { COUNTDOWN_MS, DEFAULT_SETTINGS, ROUND_MS } from "../../shared/rules.ts";
+import { COUNTDOWN_MS, DEFAULT_SETTINGS } from "../../shared/rules.ts";
 import { snapshot, soundCues, type SoundCue } from "./soundCues.ts";
 
 const START = 1_000_000;
 const STARTS_AT = START + COUNTDOWN_MS;
-const ENDS_AT = STARTS_AT + ROUND_MS;
+const ENDS_AT = STARTS_AT + DEFAULT_SETTINGS.seconds * 1000;
 
 function player(id: string, wordCount = 0, lastWordLength = wordCount ? 4 : 0): PlayerSummary {
   return { id, name: id, connected: true, total: 0, wordCount, lastWordLength };

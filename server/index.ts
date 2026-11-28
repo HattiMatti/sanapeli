@@ -73,8 +73,7 @@ function broadcast(): void {
   for (const [socket, client] of clients) sendState(socket, client);
 }
 
-const roundSeconds = Number(process.env.ROUND_SECONDS);
-const game = new Game(dictionary, broadcast, undefined, roundSeconds > 0 ? roundSeconds * 1000 : undefined);
+const game = new Game(dictionary, broadcast);
 
 function handleMessage(socket: WebSocket, client: Client, message: ClientMessage): void {
   switch (message.type) {

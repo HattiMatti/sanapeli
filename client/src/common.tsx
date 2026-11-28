@@ -2,8 +2,12 @@ import { useState } from "react";
 import type { PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
 import type { GameSettings } from "../../shared/rules.ts";
 
-export function modeLabel({ size, minLength }: GameSettings): string {
-  return `${size}×${size} · lyhin sana ${minLength} kirjainta`;
+export function minutesLabel(seconds: number): string {
+  return `${seconds / 60} min`;
+}
+
+export function modeLabel({ size, minLength, seconds }: GameSettings): string {
+  return `${size}×${size} · lyhin sana ${minLength} kirjainta · ${minutesLabel(seconds)}`;
 }
 
 export function formatTime(ms: number): string {

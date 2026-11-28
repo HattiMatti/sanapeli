@@ -3,8 +3,8 @@ import QRCode from "qrcode";
 import type { ClientMessage, GameState, PlayerSummary } from "../../shared/protocol.ts";
 import { useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { BOARD_SIZES, MIN_LENGTH_OPTIONS, type GameSettings } from "../../shared/rules.ts";
-import { Attribution, ConnectionBanner, Countdown, Results, formatTime, modeLabel } from "./common.tsx";
+import { BOARD_SIZES, MIN_LENGTH_OPTIONS, ROUND_SECONDS_OPTIONS, type GameSettings } from "../../shared/rules.ts";
+import { Attribution, ConnectionBanner, Countdown, Results, formatTime, minutesLabel, modeLabel } from "./common.tsx";
 import {
   BIG_FIND_LENGTH,
   newFinds,
@@ -184,41 +184,59 @@ function HostScreen({ state, connected, now, send }: HostScreenProps) {
   );
 }
 
+interface ModeRowProps<T extends number> {
+  label: string;
+  options: readonly T[];
+  value: T;
+  format: (option: T) => string;
+  onChange: (option: T) => void;
+}
+
+function ModeRow<T extends number>({ label, options, value, format, onChange }: ModeRowProps<T>) {
+  return (
+    <div className="mode-row">
+      <span className="mode-label">{label}</span>
+      <div className="segmented" role="radiogroup" aria-label={label}>
+        {options.map((option) => (
+          <button
+            key={option}
+            role="radio"
+            aria-checked={value === option}
+            className={value === option ? "active" : ""}
+            onClick={() => onChange(option)}
+          >
+            {format(option)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
   return (
     <div className="mode-picker">
-      <div className="mode-row">
-        <span className="mode-label">Ruudukko</span>
-        <div className="segmented" role="radiogroup" aria-label="Ruudukko">
-          {BOARD_SIZES.map((size) => (
-            <button
-              key={size}
-              role="radio"
-              aria-checked={settings.size === size}
-              className={settings.size === size ? "active" : ""}
-              onClick={() => onChange({ ...settings, size })}
-            >
-              {size}×{size}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="mode-row">
-        <span className="mode-label">Lyhin sana</span>
-        <div className="segmented" role="radiogroup" aria-label="Lyhin sana">
-          {MIN_LENGTH_OPTIONS.map((minLength) => (
-            <button
-              key={minLength}
-              role="radio"
-              aria-checked={settings.minLength === minLength}
-              className={settings.minLength === minLength ? "active" : ""}
-              onClick={() => onChange({ ...settings, minLength })}
-            >
-              {minLength} kirjainta
-            </button>
-          ))}
-        </div>
-      </div>
+      <ModeRow
+        label="Ruudukko"
+        options={BOARD_SIZES}
+        value={settings.size}
+        format={(size) => `${size}×${size}`}
+        onChange={(size) => onChange({ ...settings, size })}
+      />
+      <ModeRow
+        label="Lyhin sana"
+        options={MIN_LENGTH_OPTIONS}
+        value={settings.minLength}
+        format={(minLength) => `${minLength} kirjainta`}
+        onChange={(minLength) => onChange({ ...settings, minLength })}
+      />
+      <ModeRow
+        label="Kierroksen pituus"
+        options={ROUND_SECONDS_OPTIONS}
+        value={settings.seconds}
+        format={minutesLabel}
+        onChange={(seconds) => onChange({ ...settings, seconds })}
+      />
     </div>
   );
 }
