@@ -7,6 +7,7 @@ export type Twist =
   | { type: "letter"; letter: string };
 
 export type TwistType = Twist["type"];
+export const TWIST_TYPES: TwistType[] = ["golden", "rush", "letter"];
 
 export const GOLDEN_MULTIPLIER = 2;
 export const RUSH_MULTIPLIER = 2;

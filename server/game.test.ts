@@ -292,6 +292,16 @@ test("the first to find the secret word gets the bonus, even when it is shared",
   assert.deepEqual(game.results!.secret, { word: "kissa", path: KISSA, foundBy: { id: "b", name: "Bertta", emoji: "" } });
 });
 
+test("the host picks which party extras are used", () => {
+  const { game, time } = setup({ ...PARTY, extras: [] });
+  assert.equal(game.twist, null, "a party round without twists");
+  time.advance(COUNTDOWN_MS + ROUND_MS + 1_000);
+  game.changeSettings({ ...PARTY, extras: ["secret", "rush"] });
+  assert.deepEqual(game.settings.extras, ["rush", "secret"], "kept in a fixed order");
+  game.start(BOARD);
+  assert.equal(game.stateFor(null, "").twist?.type, "rush");
+});
+
 test("classic rounds have no secret word", () => {
   const { game } = setup(CLASSIC, null, "kissa");
   assert.equal(game.stateFor(null, "").secret, null);

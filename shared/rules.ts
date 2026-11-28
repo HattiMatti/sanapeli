@@ -6,6 +6,9 @@ export const ROUND_SECONDS_OPTIONS = [60, 120, 180, 300] as const;
 export const STYLES = ["classic", "party"] as const;
 /** Rounds in a party game night; 0 plays on without an end. */
 export const NIGHT_ROUNDS_OPTIONS = [0, 3, 5] as const;
+/** Party extras the host can switch on and off: the three twists and the secret word. */
+export const PARTY_EXTRAS = ["golden", "rush", "letter", "secret"] as const;
+export type PartyExtra = (typeof PARTY_EXTRAS)[number];
 export type MinLength = (typeof MIN_LENGTH_OPTIONS)[number];
 export type RoundSeconds = (typeof ROUND_SECONDS_OPTIONS)[number];
 export type GameStyle = (typeof STYLES)[number];
@@ -18,9 +21,18 @@ export interface GameSettings {
   seconds: RoundSeconds;
   style: GameStyle;
   nightRounds: NightRounds;
+  /** In PARTY_EXTRAS order. Twists take turns among the chosen ones. */
+  extras: PartyExtra[];
 }
 
-export const DEFAULT_SETTINGS: GameSettings = { size: 4, minLength: 3, seconds: 180, style: "party", nightRounds: 0 };
+export const DEFAULT_SETTINGS: GameSettings = {
+  size: 4,
+  minLength: 3,
+  seconds: 180,
+  style: "party",
+  nightRounds: 0,
+  extras: [...PARTY_EXTRAS],
+};
 
 export const AVATAR_EMOJIS = ["🦊", "🐻", "🐸", "🦉", "🐙", "🦄", "🐧", "🐯", "🐼", "🦔", "🐝", "🐢", "🦖", "🐳", "🍄", "🌵"];
 
@@ -38,14 +50,17 @@ export function boardSize(board: Board): number {
 
 export function isValidSettings(settings: unknown): settings is GameSettings {
   if (!settings || typeof settings !== "object") return false;
-  const { size, minLength, seconds, style, nightRounds } = settings as Record<string, unknown>;
+  const { size, minLength, seconds, style, nightRounds, extras } = settings as Record<string, unknown>;
   const offered = (options: readonly unknown[], value: unknown) => options.includes(value);
   return (
     offered(BOARD_SIZES, size) &&
     offered(MIN_LENGTH_OPTIONS, minLength) &&
     offered(ROUND_SECONDS_OPTIONS, seconds) &&
     offered(STYLES, style) &&
-    offered(NIGHT_ROUNDS_OPTIONS, nightRounds)
+    offered(NIGHT_ROUNDS_OPTIONS, nightRounds) &&
+    Array.isArray(extras) &&
+    extras.every((extra) => offered(PARTY_EXTRAS, extra)) &&
+    new Set(extras).size === extras.length
   );
 }
 

@@ -5,9 +5,11 @@ import {
   BOARD_SIZES,
   MIN_LENGTH_OPTIONS,
   NIGHT_ROUNDS_OPTIONS,
+  PARTY_EXTRAS,
   ROUND_SECONDS_OPTIONS,
   STYLES,
   type GameSettings,
+  type PartyExtra,
 } from "../../shared/rules.ts";
 import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, SECRET_BONUS, type Twist } from "../../shared/twists.ts";
 
@@ -307,6 +309,40 @@ function ModeRow<T extends string | number>({ label, options, value, format, onC
   );
 }
 
+const EXTRA_LABELS: Record<PartyExtra, string> = {
+  golden: "★ Kultainen kirjain",
+  rush: "⚡ Loppukiri",
+  letter: "🔤 Alkukirjain",
+  secret: "🤫 Salainen sana",
+};
+
+function ExtrasRow({ extras, onChange }: { extras: PartyExtra[]; onChange: (extras: PartyExtra[]) => void }) {
+  const toggle = (extra: PartyExtra) =>
+    onChange(PARTY_EXTRAS.filter((option) => (option === extra ? !extras.includes(option) : extras.includes(option))));
+  return (
+    <div className="mode-row">
+      <span className="mode-label">Erikoisuudet</span>
+      <div className="segmented toggles" role="group" aria-label="Erikoisuudet">
+        {PARTY_EXTRAS.map((extra) => (
+          <button key={extra} aria-pressed={extras.includes(extra)} className={extras.includes(extra) ? "active" : ""} onClick={() => toggle(extra)}>
+            {EXTRA_LABELS[extra]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function partyHint(extras: PartyExtra[]): string {
+  const twists = extras.filter((extra) => extra !== "secret").length;
+  const parts = [];
+  if (twists > 1) parts.push("Erikoisuudet vuorottelevat kierroksittain.");
+  if (twists === 1) parts.push("Sama erikoisuus joka kierroksella.");
+  if (extras.length === 0) parts.push("Ei erikoisuuksia.");
+  parts.push("Tulokset paljastetaan isolla ruudulla, ja halutessa pelataan peli-ilta voittajineen.");
+  return parts.join(" ");
+}
+
 export function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
   return (
     <div className="mode-picker">
@@ -318,13 +354,16 @@ export function ModePicker({ settings, onChange }: { settings: GameSettings; onC
         onChange={(style) => onChange({ ...settings, style })}
       />
       {settings.style === "party" && (
-        <ModeRow
-          label="Peli-ilta"
-          options={NIGHT_ROUNDS_OPTIONS}
-          value={settings.nightRounds}
-          format={nightRoundsLabel}
-          onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
-        />
+        <>
+          <ExtrasRow extras={settings.extras} onChange={(extras) => onChange({ ...settings, extras })} />
+          <ModeRow
+            label="Peli-ilta"
+            options={NIGHT_ROUNDS_OPTIONS}
+            value={settings.nightRounds}
+            format={nightRoundsLabel}
+            onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
+          />
+        </>
       )}
       <ModeRow
         label="Ruudukko"
@@ -348,9 +387,7 @@ export function ModePicker({ settings, onChange }: { settings: GameSettings; onC
         onChange={(seconds) => onChange({ ...settings, seconds })}
       />
       <p className="mode-hint">
-        {settings.style === "classic"
-          ? "Pelkkä sananetsintä ilman erikoisuuksia."
-          : "Joka kierroksella erikoisuus, tulosten paljastus isolla ruudulla ja halutessa peli-ilta voittajineen."}
+        {settings.style === "classic" ? "Pelkkä sananetsintä ilman erikoisuuksia." : partyHint(settings.extras)}
       </p>
     </div>
   );

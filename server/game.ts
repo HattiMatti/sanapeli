@@ -2,6 +2,7 @@ import {
   AVATAR_EMOJIS,
   COUNTDOWN_MS,
   DEFAULT_SETTINGS,
+  PARTY_EXTRAS,
   boardSize,
   findPath,
   isValidPath,
@@ -22,7 +23,7 @@ import type {
   SubmitResult,
 } from "../shared/protocol.ts";
 import { revealDuration } from "../shared/reveal.ts";
-import { SECRET_BONUS, scoreFind, type Twist } from "../shared/twists.ts";
+import { SECRET_BONUS, TWIST_TYPES, scoreFind, type Twist } from "../shared/twists.ts";
 import { generateBoard } from "./board.ts";
 import type { Dictionary } from "./dictionary.ts";
 import { pickSecret, pickTwist } from "./twists.ts";
@@ -156,7 +157,8 @@ export class Game {
     if (this.phase === "playing" || !isValidSettings(settings)) return;
     const { size, minLength, seconds, style, nightRounds } = settings;
     if (style !== this.settings.style || nightRounds !== this.settings.nightRounds) this.nightRound = 0;
-    this.settings = { size, minLength, seconds, style, nightRounds };
+    const extras = PARTY_EXTRAS.filter((extra) => settings.extras.includes(extra));
+    this.settings = { size, minLength, seconds, style, nightRounds, extras };
     this.onChange();
   }
 
@@ -186,10 +188,14 @@ export class Game {
     }
     const roundMs = this.settings.seconds * 1000;
     const party = this.settings.style === "party";
+    const extras: readonly string[] = party ? this.settings.extras : [];
+    const twists = TWIST_TYPES.filter((type) => extras.includes(type));
     if (!party) this.twist = null;
     else if (twist !== undefined) this.twist = twist;
-    else this.twist = pickTwist(this.board, this.possibleWords, roundMs, this.twist?.type ?? null);
-    const secretWord = !party ? null : secret !== undefined ? secret : pickSecret(this.possibleWords, this.settings.minLength);
+    else this.twist = pickTwist(this.board, this.possibleWords, roundMs, this.twist?.type ?? null, twists);
+    let secretWord = secret ?? null;
+    if (!party) secretWord = null;
+    else if (secret === undefined && extras.includes("secret")) secretWord = pickSecret(this.possibleWords, this.settings.minLength);
     const secretPath = secretWord ? findPath(this.board, secretWord) : null;
     this.secret = secretWord && secretPath ? { word: secretWord, path: secretPath, foundBy: null } : null;
 

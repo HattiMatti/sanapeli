@@ -726,6 +726,13 @@ a {
   background: var(--accent);
   color: var(--accent-text);
 }
+.segmented.toggles {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.segmented.toggles button {
+  white-space: nowrap;
+}
 .next-mode {
   width: 100%;
   padding: 14px;
