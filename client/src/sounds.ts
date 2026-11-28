@@ -5,6 +5,7 @@ const MUTED_KEY = "sanapeli-muted";
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = readMuted();
+const stateListeners = new Set<() => void>();
 
 function readMuted(): boolean {
   try {
@@ -21,6 +22,7 @@ async function unlock(): Promise<boolean> {
     master = context.createGain();
     master.gain.value = 0.6;
     master.connect(context.destination);
+    context.onstatechange = () => stateListeners.forEach((listener) => listener());
   }
   if (context.state === "suspended") await context.resume().catch(() => {});
   return context.state === "running";
@@ -77,17 +79,36 @@ export const sounds = {
   },
 };
 
+export type AudioStatus = "waiting" | "running" | "blocked";
+
 export function useSoundControls() {
-  const [unlocked, setUnlocked] = useState(false);
+  const [status, setStatus] = useState<AudioStatus>("waiting");
   const [isMuted, setIsMuted] = useState(muted);
 
   useEffect(() => {
-    const onGesture = () => void unlock().then(setUnlocked);
-    window.addEventListener("pointerdown", onGesture);
-    window.addEventListener("keydown", onGesture);
+    let triedGesture = false;
+    let confirmed = context?.state === "running";
+    const update = () => {
+      if (context?.state === "running") setStatus("running");
+      else setStatus(triedGesture ? "blocked" : "waiting");
+    };
+    const onGesture = () => {
+      triedGesture = true;
+      void unlock().then((running) => {
+        update();
+        if (running && !confirmed) {
+          confirmed = true;
+          sounds.join();
+        }
+      });
+    };
+    stateListeners.add(update);
+    // Some browsers only count click/touchend as permission to play sound.
+    const events = ["pointerdown", "click", "touchend", "keydown"] as const;
+    events.forEach((event) => window.addEventListener(event, onGesture));
     return () => {
-      window.removeEventListener("pointerdown", onGesture);
-      window.removeEventListener("keydown", onGesture);
+      stateListeners.delete(update);
+      events.forEach((event) => window.removeEventListener(event, onGesture));
     };
   }, []);
 
@@ -97,7 +118,8 @@ export function useSoundControls() {
     try {
       localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
     } catch {}
+    if (!muted) setTimeout(() => sounds.join(), 50);
   }
 
-  return { unlocked, muted: isMuted, toggleMuted };
+  return { status, muted: isMuted, toggleMuted };
 }

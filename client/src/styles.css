@@ -632,6 +632,9 @@ a {
   font-size: 0.9rem;
   animation: pulse 2s infinite;
 }
+.sound-hint.blocked {
+  color: var(--bad);
+}
 
 .crowded .timer-ring {
   width: min(30dvh, 50vw);

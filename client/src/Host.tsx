@@ -43,10 +43,13 @@ function useHostSounds(state: GameState | null, now: number) {
   });
 }
 
-function SoundButton({ unlocked, muted, toggleMuted }: ReturnType<typeof useSoundControls>) {
+function SoundButton({ status, muted, toggleMuted }: ReturnType<typeof useSoundControls>) {
   return (
     <div className="sound-controls">
-      {!unlocked && !muted && <span className="sound-hint">Napsauta ruutua, niin äänet kuuluvat</span>}
+      {!muted && status === "waiting" && <span className="sound-hint">Napsauta ruutua, niin äänet kuuluvat</span>}
+      {!muted && status === "blocked" && (
+        <span className="sound-hint blocked">Selain estää äänet: salli automaattinen toisto tälle sivulle</span>
+      )}
       <button className="secondary" onClick={toggleMuted} aria-label={muted ? "Äänet pois" : "Äänet päällä"}>
         {muted ? "Äänet: pois" : "Äänet: päällä"}
       </button>
