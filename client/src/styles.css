@@ -557,6 +557,25 @@ a {
 .join.small .join-url {
   font-size: 1rem;
 }
+.join.corner {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 4;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(20, 18, 43, 0.8);
+}
+.join.corner .qr {
+  width: 112px;
+  border-radius: 8px;
+}
+.join.corner .join-url {
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 .host-play {
   align-items: center;

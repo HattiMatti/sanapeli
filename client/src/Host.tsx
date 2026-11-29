@@ -38,10 +38,10 @@ function useQrCode(text: string | undefined): string | null {
   return svg;
 }
 
-function JoinCode({ url, small = false }: { url: string; small?: boolean }) {
+function JoinCode({ url, small = false, corner = false }: { url: string; small?: boolean; corner?: boolean }) {
   const svg = useQrCode(url);
   return (
-    <div className={`join ${small ? "small" : ""}`}>
+    <div className={`join ${small ? "small" : ""} ${corner ? "corner" : ""}`}>
       {svg && <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />}
       <div className="join-url">{url.replace(/^https?:\/\//, "")}</div>
     </div>
@@ -237,6 +237,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
         {ring}
         <Announcements players={state.players} party={false} twist={null} />
         {cards}
+        <JoinCode url={state.joinUrl} corner />
       </main>
     );
   }
@@ -260,6 +261,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
       </div>
       <Announcements players={state.players} party twist={state.twist} secretFinderId={state.secret?.foundBy?.id ?? null} />
       {cards}
+      <JoinCode url={state.joinUrl} corner />
     </main>
   );
 }
