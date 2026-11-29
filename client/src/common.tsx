@@ -226,7 +226,6 @@ export function Results({ results, youId, big = false, onRemove }: ResultsProps)
   return (
     <div className={`results ${big ? "big" : ""}`}>
       {results.night && <NightBanner night={results.night} />}
-      {results.twist && <TwistBadge twist={results.twist} />}
       {secret && <SecretBadge length={secret.word.length} word={secret.word} foundBy={secret.foundBy} />}
       {results.awards && <Awards awards={results.awards} youId={youId} />}
       <ol className="ranking">
