@@ -576,6 +576,58 @@ a {
 .host-results .results-controls .next-mode {
   background: none;
   padding: 0;
+  flex: none;
+}
+.next-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--bg);
+  padding: 0.45em 0.7em;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--muted);
+}
+.next-toggle .options-icon {
+  margin-left: 0;
+}
+@media (min-width: 801px) {
+  .host-results {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .host-results .host-columns {
+    flex: 1;
+    min-height: 0;
+  }
+  .host-results .results {
+    min-height: 0;
+    overflow: auto;
+  }
+  .host-results .results-controls {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+  }
+  .host-results .board-slot {
+    flex: 1 1 auto;
+    min-height: 140px;
+    width: 100%;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .host-results .board-slot .grid-frame {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+  .host-results .results-controls .join {
+    flex: none;
+  }
 }
 .screen:not(.host) .results-controls .bar h2 {
   font-size: 1.15rem;

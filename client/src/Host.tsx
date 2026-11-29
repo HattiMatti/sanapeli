@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { ClientMessage, GameState, NightStatus, PlayerResult, PlayerSummary, RoundResults } from "../../shared/protocol.ts";
 import { LETTER_MS, RANK_STEP_MS, revealSteps, stepAt, type RevealStep } from "../../shared/reveal.ts";
-import { COUNTDOWN_MS, findPath, type Board } from "../../shared/rules.ts";
+import { COUNTDOWN_MS, findPath, type Board, type GameSettings } from "../../shared/rules.ts";
 import { SECRET_BONUS, isRushOn, type Twist } from "../../shared/twists.ts";
 import { detectAnnouncements, newMemory, type Announcement } from "./announcements.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
@@ -190,11 +190,12 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
           <Results key={state.results.round} results={state.results} big onRemove={remove} />
           {!night && (
             <aside className="results-controls">
-              <section className="next-mode">
-                <h3>Seuraava kierros</h3>
-                {picker}
-              </section>
-              {state.board && <Grid board={state.board} disabled />}
+              <NextRound settings={state.settings} onChange={(settings) => send({ type: "settings", settings })} />
+              {state.board && (
+                <div className="board-slot">
+                  <Grid board={state.board} disabled />
+                </div>
+              )}
               <JoinCode url={state.joinUrl} small />
             </aside>
           )}
@@ -263,6 +264,21 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
       {cards}
       <JoinCode url={state.joinUrl} corner />
     </main>
+  );
+}
+
+/** Next-round settings stay folded so the board and the join code fit the window. */
+function NextRound({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="next-mode">
+      <h3>Seuraava kierros</h3>
+      <button type="button" className="next-toggle" aria-expanded={open} onClick={() => setOpen((open) => !open)}>
+        <span>{modeLabel(settings)}</span>
+        <span className="options-icon">{open ? "Sulje" : "Asetukset"}</span>
+      </button>
+      {open && <ModePicker settings={settings} onChange={onChange} />}
+    </section>
   );
 }
 
