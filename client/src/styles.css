@@ -393,10 +393,15 @@ a {
 
 /* Results */
 
+/* The scoreboard is one panel; the buttons and settings around it stay outside. */
 .results {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 .awards {
   list-style: none;
@@ -515,13 +520,71 @@ a {
   font-weight: 800;
 }
 .ranking-row .total {
-  color: var(--muted);
   min-width: 4em;
   text-align: right;
+  font-weight: 800;
+}
+.ranking > li.first {
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.18), var(--panel) 70%);
+}
+.ranking > li.first .place {
+  color: var(--accent);
+  font-weight: 800;
+}
+.results.big .ranking-row {
+  padding: 12px 14px;
+  font-size: 1.25rem;
+}
+.secret-line {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.secret-line strong {
+  color: var(--good);
+  letter-spacing: 0.04em;
+}
+.missed {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.85rem;
+  opacity: 0.7;
 }
 .missed h3 {
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Buttons and settings around the scoreboard: smaller and outside the panel. */
+.results-bar .actions button {
+  font-size: 0.95rem;
+  padding: 0.55em 1.1em;
+}
+.results-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.host-results .results-controls {
+  font-size: 0.9rem;
+  padding: 14px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--panel-2);
+}
+.host-results .results-controls .next-mode {
+  background: none;
+  padding: 0;
+}
+.screen:not(.host) .results-controls .bar h2 {
+  font-size: 1.15rem;
+}
+@media (max-width: 600px) {
+  .results {
+    padding: 12px;
+    border-radius: 18px;
+  }
 }
 
 /* Host screen */

@@ -267,25 +267,27 @@ export function Phone() {
     return (
       <main className="screen">
         <ConnectionBanner connected={connected} />
-        <header className="bar">
-          <h2>Kierros {state.results.round}</h2>
+        <div className="results-controls">
+          <header className="bar">
+            <h2>Kierros {state.results.round}</h2>
+            {!night?.final && (
+              <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
+                Uusi kierros
+              </button>
+            )}
+          </header>
           {!night?.final && (
-            <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
-              Uusi kierros
+            <button
+              className={`ready-button ${you?.ready ? "active" : ""}`}
+              onClick={() => send({ type: "ready", ready: !you?.ready })}
+              disabled={!connected}
+            >
+              {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
             </button>
           )}
-        </header>
-        {!night?.final && (
-          <button
-            className={`ready-button ${you?.ready ? "active" : ""}`}
-            onClick={() => send({ type: "ready", ready: !you?.ready })}
-            disabled={!connected}
-          >
-            {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
-          </button>
-        )}
-        {!night && <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />}
-        {night?.final && <p className="muted">Peli-ilta ohi – pisteet näkyvät isolla ruudulla, ja peli palaa valikkoon.</p>}
+          {!night && <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />}
+          {night?.final && <p className="muted">Peli-ilta ohi – peli palaa pian valikkoon.</p>}
+        </div>
         <Results key={state.results.round} results={state.results} youId={id} />
       </main>
     );

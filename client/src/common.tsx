@@ -75,16 +75,14 @@ export function TwistBadge({ twist, active = false, compact = false }: { twist: 
 
 interface SecretBadgeProps {
   length: number;
-  word?: string;
   foundBy: { name: string } | null;
   compact?: boolean;
 }
 
-/** During play only the secret word's length is known; afterwards `word` reveals it. */
-export function SecretBadge({ length, word, foundBy, compact = false }: SecretBadgeProps) {
+/** During play only the secret word's length is known. */
+export function SecretBadge({ length, foundBy, compact = false }: SecretBadgeProps) {
   let detail = compact ? `${length} kirjainta · +${SECRET_BONUS} p` : `${length} kirjainta – ensimmäinen löytäjä saa +${SECRET_BONUS}`;
-  if (word) detail = foundBy ? `${word.toUpperCase()} – löysi ${foundBy.name} (+${SECRET_BONUS})` : `${word.toUpperCase()} – kukaan ei löytänyt`;
-  else if (foundBy) detail = compact ? `Löytyi: ${foundBy.name}` : `Löytyi! ${foundBy.name} sai +${SECRET_BONUS}`;
+  if (foundBy) detail = compact ? `Löytyi: ${foundBy.name}` : `Löytyi! ${foundBy.name} sai +${SECRET_BONUS}`;
   return (
     <div className={`twist-badge secret-badge ${foundBy ? "found" : ""} ${compact ? "compact" : ""}`}>
       <span className="twist-icon">🤫</span>
@@ -226,13 +224,12 @@ export function Results({ results, youId, big = false, onRemove }: ResultsProps)
   return (
     <div className={`results ${big ? "big" : ""}`}>
       {results.night && <NightBanner night={results.night} />}
-      {secret && <SecretBadge length={secret.word.length} word={secret.word} foundBy={secret.foundBy} />}
       {results.awards && <Awards awards={results.awards} youId={youId} />}
       <ol className="ranking">
         {rankingOrder(results).map((player, index) => {
           const open = big || player.id === openId;
           return (
-            <li key={player.id} className={player.id === youId ? "you" : ""}>
+            <li key={player.id} className={`${player.id === youId ? "you" : ""} ${index === 0 ? "first" : ""}`}>
               <button className="ranking-row" onClick={() => setOpenId(open ? null : player.id)} disabled={big}>
                 <span className="place">{index + 1}.</span>
                 <span className="name">{player.name}</span>
@@ -272,6 +269,12 @@ export function Results({ results, youId, big = false, onRemove }: ResultsProps)
           );
         })}
       </ol>
+      {secret && (
+        <p className="secret-line">
+          🤫 Salainen sana: <strong>{secret.word.toUpperCase()}</strong> —{" "}
+          {secret.foundBy ? `${secret.foundBy.name} +${SECRET_BONUS}` : "kukaan ei löytänyt"}
+        </p>
+      )}
       {results.missed.length > 0 && (
         <section className="missed">
           <h3>

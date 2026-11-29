@@ -169,7 +169,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
       <main className="screen host host-results">
         <ConnectionBanner connected={connected} />
         {night?.final && <Confetti />}
-        <header className="bar">
+        <header className="bar results-bar">
           <h2>Kierroksen {state.results.round} tulokset</h2>
           <div className="actions">
             {night?.final ? (
@@ -189,7 +189,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
         <div className={`host-columns ${night ? "scores-only" : ""}`}>
           <Results key={state.results.round} results={state.results} big onRemove={remove} />
           {!night && (
-            <aside>
+            <aside className="results-controls">
               <section className="next-mode">
                 <h3>Seuraava kierros</h3>
                 {picker}
