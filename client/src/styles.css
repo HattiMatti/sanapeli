@@ -894,6 +894,10 @@ a {
   gap: 32px;
   align-items: start;
 }
+.host-columns.scores-only {
+  grid-template-columns: minmax(0, 820px);
+  justify-content: center;
+}
 .host-columns aside {
   display: flex;
   flex-direction: column;

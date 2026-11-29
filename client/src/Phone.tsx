@@ -263,24 +263,29 @@ export function Phone() {
   }
 
   if (state.phase === "results" && state.results) {
-    const nightOver = state.results.night?.final;
+    const night = state.results.night;
     return (
       <main className="screen">
         <ConnectionBanner connected={connected} />
         <header className="bar">
           <h2>Kierros {state.results.round}</h2>
-          <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
-            {nightOver ? "Uusi peli-ilta" : "Uusi kierros"}
-          </button>
+          {!night?.final && (
+            <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
+              Uusi kierros
+            </button>
+          )}
         </header>
-        <button
-          className={`ready-button ${you?.ready ? "active" : ""}`}
-          onClick={() => send({ type: "ready", ready: !you?.ready })}
-          disabled={!connected}
-        >
-          {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
-        </button>
-        <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />
+        {!night?.final && (
+          <button
+            className={`ready-button ${you?.ready ? "active" : ""}`}
+            onClick={() => send({ type: "ready", ready: !you?.ready })}
+            disabled={!connected}
+          >
+            {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
+          </button>
+        )}
+        {!night && <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />}
+        {night?.final && <p className="muted">Peli-ilta ohi – pisteet näkyvät isolla ruudulla, ja peli palaa valikkoon.</p>}
         <Results key={state.results.round} results={state.results} youId={id} />
       </main>
     );

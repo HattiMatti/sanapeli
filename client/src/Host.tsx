@@ -163,35 +163,41 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
   }
 
   if (state.phase === "results" && state.results) {
-    const nightOver = state.results.night?.final;
+    const night = state.results.night;
+    const toMenu = () => send({ type: "reset-scores" });
     return (
       <main className="screen host host-results">
         <ConnectionBanner connected={connected} />
-        {nightOver && <Confetti />}
+        {night?.final && <Confetti />}
         <header className="bar">
           <h2>Kierroksen {state.results.round} tulokset</h2>
           <div className="actions">
-            <button
-              className="secondary"
-              onClick={() => confirm("Nollataanko kokonaispisteet?") && send({ type: "reset-scores" })}
-            >
-              Nollaa pisteet
-            </button>
-            <button className="primary" onClick={start}>
-              {nightOver ? "Uusi peli-ilta" : "Uusi kierros"}
-            </button>
+            {night?.final ? (
+              <MenuButton onMenu={toMenu} />
+            ) : (
+              <>
+                <button className="secondary" onClick={() => confirm("Nollataanko kokonaispisteet?") && toMenu()}>
+                  Nollaa pisteet
+                </button>
+                <button className="primary" onClick={start}>
+                  Uusi kierros
+                </button>
+              </>
+            )}
           </div>
         </header>
-        <div className="host-columns">
+        <div className={`host-columns ${night ? "scores-only" : ""}`}>
           <Results key={state.results.round} results={state.results} big onRemove={remove} />
-          <aside>
-            <section className="next-mode">
-              <h3>Seuraava kierros</h3>
-              {picker}
-            </section>
-            {state.board && <Grid board={state.board} disabled />}
-            <JoinCode url={state.joinUrl} small />
-          </aside>
+          {!night && (
+            <aside>
+              <section className="next-mode">
+                <h3>Seuraava kierros</h3>
+                {picker}
+              </section>
+              {state.board && <Grid board={state.board} disabled />}
+              <JoinCode url={state.joinUrl} small />
+            </aside>
+          )}
         </div>
       </main>
     );
@@ -263,6 +269,32 @@ interface PlayerCardProps {
   leading?: boolean;
   live?: boolean;
   onRemove?: () => void;
+}
+
+/** A finished game night shows its scoreboard, then returns to the lobby on its own. */
+const MENU_AFTER_S = 20;
+
+function MenuButton({ onMenu }: { onMenu: () => void }) {
+  const onMenuRef = useRef(onMenu);
+  onMenuRef.current = onMenu;
+  const [left, setLeft] = useState(MENU_AFTER_S);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, MENU_AFTER_S - Math.floor((Date.now() - started) / 1000));
+      setLeft(remaining);
+      if (remaining === 0) {
+        clearInterval(timer);
+        onMenuRef.current();
+      }
+    }, 250);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <button className="primary" onClick={onMenu}>
+      Valikkoon{left > 0 ? ` (${left})` : ""}
+    </button>
+  );
 }
 
 function PlayerCard({ player, leading = false, live = true, onRemove }: PlayerCardProps) {
