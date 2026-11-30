@@ -37,7 +37,7 @@ test("paths must be adjacent, in range and not reuse cells", () => {
 });
 
 test("settings accept only the offered modes", () => {
-  const valid = { size: 5, minLength: 4, seconds: 60, style: "party", nightRounds: 3, extras: ["rush", "secret"] };
+  const valid = { size: 5, minLength: 4, seconds: 60, style: "party", nightRounds: 3, extras: ["rush", "secret"], teams: false };
   assert.equal(isValidSettings(valid), true);
   assert.equal(isValidSettings({ ...valid, extras: [] }), true, "a party without extras");
   assert.equal(isValidSettings({ ...valid, extras: ["rush", "rush"] }), false);
@@ -49,6 +49,8 @@ test("settings accept only the offered modes", () => {
   assert.equal(isValidSettings({ ...valid, seconds: 45 }), false);
   assert.equal(isValidSettings({ ...valid, style: "chaos" }), false);
   assert.equal(isValidSettings({ ...valid, nightRounds: 4 }), false);
+  assert.equal(isValidSettings({ ...valid, teams: true }), true);
+  assert.equal(isValidSettings({ ...valid, teams: "yes" }), false);
   assert.equal(isValidSettings({ size: 4, minLength: 3, seconds: 60 }), false);
   assert.equal(isValidSettings(null), false);
 });

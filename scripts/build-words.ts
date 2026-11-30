@@ -12,15 +12,21 @@ const response = await fetch(SOURCE_URL);
 if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
 const text = await response.text();
 
-const words = new Set<string>();
+const classes = new Map<string, Set<string>>();
 for (const line of text.split("\n").slice(1)) {
-  const word = line.split("\t")[0].trim();
-  if (word.length >= MIN_WORD_LENGTH && word.length <= MAX_WORD_LENGTH && WORD.test(word)) {
-    words.add(word);
+  const [head, , category = ""] = line.split("\t");
+  const word = head?.trim().toLowerCase() ?? "";
+  if (word.length < MIN_WORD_LENGTH || word.length > MAX_WORD_LENGTH || !WORD.test(word)) continue;
+  const known = classes.get(word) ?? new Set<string>();
+  for (const part of category.toLowerCase().split(",")) {
+    const name = part.trim();
+    if (name) known.add(name);
   }
+  classes.set(word, known);
 }
 
-const sorted = [...words].sort((a, b) => a.localeCompare(b, "fi"));
+const sorted = [...classes].sort(([a], [b]) => a.localeCompare(b, "fi"));
 mkdirSync(new URL("../data/", import.meta.url), { recursive: true });
-writeFileSync(OUT_FILE, sorted.join("\n") + "\n");
+const body = sorted.map(([word, known]) => `${word}\t${[...known].join(", ")}`).join("\n");
+writeFileSync(OUT_FILE, `# word<TAB>category — Nykysuomen sanalista 2024. Compounds are marked when the server starts.\n${body}\n`);
 console.log(`Wrote ${sorted.length} words to data/words.txt`);

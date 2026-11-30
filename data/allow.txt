@@ -1,0 +1,1 @@
+# Words to add. One per line: word, or word<TAB>category.

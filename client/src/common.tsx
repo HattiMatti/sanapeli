@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { NightStatus, PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
+import type { NightStatus, PlayerSummary, RoundAwards, RoundResults, TeamTally } from "../../shared/protocol.ts";
 import { rankingOrder } from "../../shared/reveal.ts";
 import {
   BOARD_SIZES,
@@ -8,8 +8,10 @@ import {
   PARTY_EXTRAS,
   ROUND_SECONDS_OPTIONS,
   STYLES,
+  teamName,
   type GameSettings,
   type PartyExtra,
+  type TeamId,
 } from "../../shared/rules.ts";
 import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, SECRET_BONUS, type Twist } from "../../shared/twists.ts";
 
@@ -56,8 +58,9 @@ export function styleLabel({ style, nightRounds }: GameSettings): string {
 }
 
 export function modeLabel(settings: GameSettings): string {
-  const { size, minLength, seconds } = settings;
-  return `${styleLabel(settings)} · ${size}×${size} · lyhin sana ${minLength} kirjainta · ${minutesLabel(seconds)}`;
+  const { size, minLength, seconds, teams } = settings;
+  const sides = teams ? " · joukkueet" : "";
+  return `${styleLabel(settings)} · ${size}×${size} · lyhin sana ${minLength} kirjainta · ${minutesLabel(seconds)}${sides}`;
 }
 
 /** `short` fits a phone's play screen next to the secret word badge. */
@@ -151,6 +154,7 @@ export function NightBanner({ night }: { night: NightStatus }) {
         <span>
           Peli-ilta · kierros {night.round}/{night.of}
         </span>
+        {night.teams && <TeamNight teams={night.teams} />}
         {longest}
       </div>
     );
@@ -163,6 +167,7 @@ export function NightBanner({ night }: { night: NightStatus }) {
         <strong>{night.champions.map((champion) => champion.name).join(" & ") || "–"}</strong>
         {night.champions[0] && ` · ${night.champions[0].total} p`}
       </span>
+      {night.teams && <TeamNight teams={night.teams} final />}
       {longest}
     </div>
   );
@@ -204,11 +209,12 @@ export function PlayerChips({
     <ul className="chips">
       {players.map((player) => {
         const you = player.id === youId;
-        const className = `chip ${player.connected ? "" : "offline"} ${you ? "you" : ""}`;
+        const className = `chip ${player.connected ? "" : "offline"} ${you ? "you" : ""} ${player.team ? `team-${player.team}` : ""}`;
         const body = (
           <>
             {player.emoji && <span>{player.emoji}</span>}
             {player.name}
+            {player.team && <span className={`team-tag team-${player.team}`}>{teamName(player.team)}</span>}
             {player.id === hostId && <span className="chip-host">Isäntä</span>}
             {player.ready && <span className="chip-ready">✓</span>}
             {player.total > 0 && <span className="chip-score">{player.total}</span>}
@@ -280,12 +286,13 @@ export function Results({ results, youId, big = false, onRemove }: ResultsProps)
   return (
     <div className={`results ${big ? "big" : ""}`}>
       {results.night && <NightBanner night={results.night} />}
+      {results.teams && <TeamScores teams={results.teams} />}
       {results.awards && <Awards awards={results.awards} youId={youId} />}
       <ol className="ranking">
         {rankingOrder(results).map((player, index) => {
           const open = big || player.id === openId;
           return (
-            <li key={player.id} className={`${player.id === youId ? "you" : ""} ${index === 0 ? "first" : ""}`}>
+            <li key={player.id} className={`${player.id === youId ? "you" : ""} ${index === 0 ? "first" : ""} ${player.team ? `team-${player.team}` : ""}`}>
               <button className="ranking-row" onClick={() => setOpenId(open ? null : player.id)} disabled={big}>
                 <span className="place">{index + 1}.</span>
                 <span className="name">{player.name}</span>
@@ -448,7 +455,60 @@ function RoundSettings({ settings, onChange }: { settings: GameSettings; onChang
         format={minutesLabel}
         onChange={(seconds) => onChange({ ...settings, seconds })}
       />
+      <div className="mode-row">
+        <span className="mode-label">Joukkueet</span>
+        <div className="segmented" role="radiogroup" aria-label="Joukkueet">
+          {(
+            [
+              [false, "Ei"],
+              [true, "2 joukkuetta"],
+            ] as const
+          ).map(([teams, label]) => (
+            <button
+              key={label}
+              role="radio"
+              aria-checked={settings.teams === teams}
+              className={settings.teams === teams ? "active" : ""}
+              onClick={() => onChange({ ...settings, teams })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
     </>
+  );
+}
+
+export function TeamScores({ teams }: { teams: TeamTally[] }) {
+  const best = Math.max(0, ...teams.map((team) => team.score));
+  const leaders = teams.filter((team) => team.score === best);
+  const tied = leaders.length !== 1;
+  return (
+    <div className="team-scores">
+      {teams.map((team) => (
+        <div key={team.id} className={`team-score team-${team.id} ${!tied && team.score === best ? "ahead" : ""}`}>
+          <span className="team-name">{teamName(team.id)}</span>
+          <strong>+{team.score}</strong>
+          <span className="muted">{team.total} p{tied && best > 0 ? " · tasapeli" : ""}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TeamNight({ teams, final = false }: { teams: { id: TeamId; total: number }[]; final?: boolean }) {
+  const best = Math.max(...teams.map((team) => team.total));
+  const leaders = teams.filter((team) => team.total === best && best > 0);
+  return (
+    <span className="night-teams">
+      {final && leaders.length === 1 && <span>{teamName(leaders[0].id)} veivät illan · </span>}
+      {teams.map((team) => (
+        <span key={team.id} className={`team-tag team-${team.id}`}>
+          {teamName(team.id)} {team.total}
+        </span>
+      ))}
+    </span>
   );
 }
 

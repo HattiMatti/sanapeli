@@ -227,6 +227,7 @@ test("a game night counts rounds, crowns a champion and then starts over", () =>
     final: false,
     champions: [],
     longestWord: { id: "a", name: "Aino", word: "talo" },
+    teams: null,
   });
   game.start(BOARD, null);
   playRound([["b", KISSA]]);
@@ -338,6 +339,37 @@ test("the first player hosts, and only they can change the mode or pass the role
 
   game.kick("b");
   assert.equal(game.hostId, "a", "removing the host passes the role on");
+});
+
+test("teams are dealt in join order and a shared word still scores one point each", () => {
+  const time = fakeClock();
+  const game = new Game(new Dictionary(["talo", "tali", "kissa", "kisu"]), () => {}, time.clock);
+  game.join("a", "Aino");
+  game.join("b", "Bertta");
+  game.changeSettings({ ...CLASSIC, teams: true });
+  assert.equal(game.players.get("a")!.team, "a");
+  assert.equal(game.players.get("b")!.team, "b");
+
+  game.changeSettings({ ...CLASSIC, teams: true, size: 5 });
+  assert.equal(game.players.get("a")!.team, "a", "other settings leave the sides alone");
+
+  game.join("c", "Cecilia");
+  assert.equal(game.players.get("c")!.team, "a", "the next player fills the smaller side");
+
+  game.start(BOARD);
+  time.advance(COUNTDOWN_MS);
+  game.submit("a", TALO);
+  game.submit("a", KISSA);
+  game.submit("b", KISSA);
+  game.submit("b", TALI);
+  game.submit("b", KISU);
+  time.advance(ROUND_MS + 1_000);
+
+  const tally = new Map(game.results!.teams!.map((team) => [team.id, team.score]));
+  assert.equal(tally.get("a"), 5, "Aino's talo plus the shared kissa");
+  assert.equal(tally.get("b"), 9, "Bertta's words, with the shared kissa worth one");
+  assert.equal(game.results!.players.find((player) => player.id === "a")!.score, 5);
+  assert.equal(game.results!.night, null);
 });
 
 test("names are trimmed and limited", () => {

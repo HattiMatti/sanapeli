@@ -13,6 +13,13 @@ export type MinLength = (typeof MIN_LENGTH_OPTIONS)[number];
 export type RoundSeconds = (typeof ROUND_SECONDS_OPTIONS)[number];
 export type GameStyle = (typeof STYLES)[number];
 export type NightRounds = (typeof NIGHT_ROUNDS_OPTIONS)[number];
+/** Two sides, dealt in join order. */
+export const TEAM_IDS = ["a", "b"] as const;
+export type TeamId = (typeof TEAM_IDS)[number];
+
+export function teamName(id: TeamId): string {
+  return id === "a" ? "Punaiset" : "Siniset";
+}
 
 /** The game mode, chosen between rounds. */
 export interface GameSettings {
@@ -23,6 +30,8 @@ export interface GameSettings {
   nightRounds: NightRounds;
   /** In PARTY_EXTRAS order. Twists take turns among the chosen ones. */
   extras: PartyExtra[];
+  /** Players are split into Punaiset and Siniset. Points still belong to each finder. */
+  teams: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -32,6 +41,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   style: "party",
   nightRounds: 0,
   extras: [...PARTY_EXTRAS],
+  teams: false,
 };
 
 export const AVATAR_EMOJIS = ["🦊", "🐻", "🐸", "🦉", "🐙", "🦄", "🐧", "🐯", "🐼", "🦔", "🐝", "🐢", "🦖", "🐳", "🍄", "🌵"];
@@ -50,7 +60,7 @@ export function boardSize(board: Board): number {
 
 export function isValidSettings(settings: unknown): settings is GameSettings {
   if (!settings || typeof settings !== "object") return false;
-  const { size, minLength, seconds, style, nightRounds, extras } = settings as Record<string, unknown>;
+  const { size, minLength, seconds, style, nightRounds, extras, teams } = settings as Record<string, unknown>;
   const offered = (options: readonly unknown[], value: unknown) => options.includes(value);
   return (
     offered(BOARD_SIZES, size) &&
@@ -60,7 +70,8 @@ export function isValidSettings(settings: unknown): settings is GameSettings {
     offered(NIGHT_ROUNDS_OPTIONS, nightRounds) &&
     Array.isArray(extras) &&
     extras.every((extra) => offered(PARTY_EXTRAS, extra)) &&
-    new Set(extras).size === extras.length
+    new Set(extras).size === extras.length &&
+    typeof teams === "boolean"
   );
 }
 

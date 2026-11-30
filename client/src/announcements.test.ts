@@ -4,7 +4,7 @@ import type { PlayerSummary } from "../../shared/protocol.ts";
 import { detectAnnouncements, newMemory } from "./announcements.ts";
 
 function player(id: string, wordCount: number, lastWordLength = 4, lastWordBoosted = false): PlayerSummary {
-  return { id, name: id, emoji: "", connected: true, ready: false, total: 0, wordCount, lastWordLength, lastWordBoosted };
+  return { id, name: id, emoji: "", connected: true, ready: false, total: 0, wordCount, lastWordLength, lastWordBoosted, team: null };
 }
 
 const PARTY = { party: true, twist: null };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { ClientMessage, GameState, NightStatus, PlayerResult, PlayerSummary, RoundResults } from "../../shared/protocol.ts";
 import { LETTER_MS, RANK_STEP_MS, revealSteps, stepAt, type RevealStep } from "../../shared/reveal.ts";
-import { COUNTDOWN_MS, findPath, type Board } from "../../shared/rules.ts";
+import { COUNTDOWN_MS, TEAM_IDS, findPath, teamName, type Board } from "../../shared/rules.ts";
 import { SECRET_BONUS, isRushOn, type Twist } from "../../shared/twists.ts";
 import { detectAnnouncements, newMemory, type Announcement } from "./announcements.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
@@ -14,6 +14,7 @@ import {
   ConnectionBanner,
   Countdown,
   Results,
+  TeamScores,
   TitleMark,
   SecretBadge,
   TwistBadge,
@@ -140,14 +141,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
           {state.players.length === 0 ? (
             <p className="muted">Ei vielä pelaajia.</p>
           ) : (
-            <div className="lobby-stand">
-              <ul className="player-cards">
-                {state.players.map((player) => (
-                  <PlayerCard key={player.id} player={player} live={false} host={player.id === state.hostId} onRemove={() => remove(player)} />
-                ))}
-              </ul>
-              <div className="lobby-shelf" aria-hidden="true" />
-            </div>
+            <PlayerStand players={state.players} hostId={state.hostId} onRemove={remove} />
           )}
         </section>
         <Attribution />
@@ -202,14 +196,11 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
     />
   );
   const cards = (
-    <div className="lobby-stand">
-      <ul className="player-cards">
-        {state.players.map((player) => (
-          <PlayerCard key={player.id} player={player} leading={topCount > 0 && player.wordCount === topCount} />
-        ))}
-      </ul>
-      <div className="lobby-shelf" aria-hidden="true" />
-    </div>
+    <PlayerStand
+      players={state.players}
+      live
+      leading={(player) => topCount > 0 && player.wordCount === topCount}
+    />
   );
   const crowded = state.players.length > 6 ? "crowded" : "";
 
@@ -304,6 +295,66 @@ function MenuButton({ onMenu }: { onMenu: () => void }) {
   );
 }
 
+function PlayerStand({
+  players,
+  live = false,
+  hostId = null,
+  leading,
+  onRemove,
+}: {
+  players: PlayerSummary[];
+  live?: boolean;
+  hostId?: string | null;
+  leading?: (player: PlayerSummary) => boolean;
+  onRemove?: (player: { id: string; name: string }) => void;
+}) {
+  const teamsOn = players.some((player) => player.team);
+  const list = (members: PlayerSummary[]) => (
+    <ul className="player-cards">
+      {members.map((player) => (
+        <PlayerCard
+          key={player.id}
+          player={player}
+          live={live}
+          leading={leading?.(player) ?? false}
+          host={player.id === hostId}
+          onRemove={onRemove ? () => onRemove(player) : undefined}
+        />
+      ))}
+    </ul>
+  );
+  return (
+    <div className={`lobby-stand ${teamsOn ? "teams" : ""}`}>
+      {teamsOn ? (
+        <div className="team-board">
+          {TEAM_IDS.map((id) => {
+            const members = players.filter((player) => player.team === id);
+            const words = members.reduce((sum, player) => sum + player.wordCount, 0);
+            const total = members.reduce((sum, player) => sum + player.total, 0);
+            return (
+              <section key={id} className={`team-side team-${id}`}>
+                <h3 className="team-heading">{teamName(id)}</h3>
+                {live ? (
+                  <p className="team-live">
+                    {words} {words === 1 ? "sana" : "sanaa"}
+                    {total > 0 && <span className="muted"> · {total} p</span>}
+                  </p>
+                ) : (
+                  total > 0 && <p className="team-live">{total} p</p>
+                )}
+                {list(members)}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        list(players)
+      )}
+      <div className="lobby-shelf" aria-hidden="true" />
+    </div>
+  );
+}
+
 function PlayerCard({ player, leading = false, live = true, host = false, onRemove }: PlayerCardProps) {
   const previous = useRef(player.wordCount);
   const [bump, setBump] = useState(0);
@@ -313,7 +364,7 @@ function PlayerCard({ player, leading = false, live = true, host = false, onRemo
   }, [player.wordCount]);
 
   return (
-    <li className={`player-card ${player.connected ? "" : "offline"} ${leading ? "leading" : ""}`}>
+    <li className={`player-card ${player.connected ? "" : "offline"} ${leading ? "leading" : ""} ${player.team ? `team-${player.team}` : ""}`}>
       {onRemove && (
         <button className="remove-player" onClick={onRemove} aria-label={`Poista ${player.name}`} title="Poista pelaaja">
           ✕
@@ -551,7 +602,12 @@ function RevealShow({ results, board, now, onSkip }: RevealShowProps) {
       break;
     case "ranking":
       wide = true;
-      panel = <RankingReveal players={step.players} elapsed={current.elapsed} byTotal={results.night !== null} />;
+      panel = (
+        <>
+          {results.teams && <TeamScores teams={results.teams} />}
+          <RankingReveal players={step.players} elapsed={current.elapsed} byTotal={results.night !== null} />
+        </>
+      );
       break;
     case "champion":
       wide = true;
@@ -615,6 +671,18 @@ function RankingReveal({ players, elapsed, byTotal }: { players: PlayerResult[];
   );
 }
 
+function TeamNightLine({ teams }: { teams: NonNullable<NightStatus["teams"]> }) {
+  const best = Math.max(0, ...teams.map((team) => team.total));
+  const leaders = teams.filter((team) => team.total === best);
+  const line = leaders.length === 1 && best > 0 ? `${teamName(leaders[0].id)} veivät illan` : "Joukkueet tasoissa";
+  return (
+    <p className="team-night">
+      {line}{" "}
+      <span className="muted">{teams.map((team) => `${teamName(team.id)} ${team.total}`).join(" · ")}</span>
+    </p>
+  );
+}
+
 function ChampionReveal({ night }: { night: NightStatus }) {
   return (
     <div className="champion">
@@ -628,6 +696,7 @@ function ChampionReveal({ night }: { night: NightStatus }) {
         </div>
       ))}
       {night.champions[0] && <div className="reveal-points">{night.champions[0].total} pistettä</div>}
+      {night.teams && <TeamNightLine teams={night.teams} />}
       {night.longestWord && (
         <p className="lead">
           Illan pisin sana: <strong>{night.longestWord.word.toUpperCase()}</strong> ({night.longestWord.name})

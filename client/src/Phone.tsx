@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { RejectReason } from "../../shared/protocol.ts";
-import { AVATAR_EMOJIS, wordFromPath } from "../../shared/rules.ts";
+import { AVATAR_EMOJIS, teamName, wordFromPath } from "../../shared/rules.ts";
 import { isRushOn } from "../../shared/twists.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
@@ -460,6 +460,7 @@ export function Phone() {
       {skins.justUnlocked && <UnlockNote id={skins.justUnlocked} />}
       <header className="play-hud">
         {skin && <p className="skin-kicker">{skinById(skin).kicker}</p>}
+        {you?.team && <p className={`team-kicker team-${you.team}`}>{teamName(you.team)}</p>}
         <div className="bar">
           <span className="stat">{you?.name ?? name}</span>
           <Timer remainingMs={beforeStart ? state.endsAt - state.startsAt : state.endsAt - now} />

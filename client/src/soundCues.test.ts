@@ -9,7 +9,7 @@ const STARTS_AT = START + COUNTDOWN_MS;
 const ENDS_AT = STARTS_AT + DEFAULT_SETTINGS.seconds * 1000;
 
 function player(id: string, wordCount = 0, lastWordLength = wordCount ? 4 : 0): PlayerSummary {
-  return { id, name: id, emoji: "", connected: true, ready: false, total: 0, wordCount, lastWordLength, lastWordBoosted: false };
+  return { id, name: id, emoji: "", connected: true, ready: false, total: 0, wordCount, lastWordLength, lastWordBoosted: false, team: null };
 }
 
 function state(phase: GameState["phase"], players: PlayerSummary[], round = 1, extra: Partial<GameState> = {}): GameState {

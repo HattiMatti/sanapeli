@@ -10,6 +10,7 @@ function player(id: string, score: number, total: number, words: string[]): Play
     emoji: "",
     score,
     total,
+    team: null,
     words: words.map((word) => ({ word, points: word.length, boosted: false, shared: false, secret: false, path: [] })),
   };
 }
@@ -29,6 +30,7 @@ function results(players: PlayerResult[], extra: Partial<RoundResults> = {}): Ro
     secret: null,
     reveal: null,
     night: null,
+    teams: null,
     ...extra,
   };
 }
@@ -39,7 +41,7 @@ test("the show builds up from the lowest score to the champion", () => {
   assert.deepEqual(kinds, ["intro", "best:b:talo", "best:a:kissa", "award", "award", "missed", "ranking"]);
 
   const final = results(round.players, {
-    night: { round: 3, of: 3, final: true, champions: [], longestWord: null },
+    night: { round: 3, of: 3, final: true, champions: [], longestWord: null, teams: null },
   });
   const steps = revealSteps(final);
   assert.equal(steps.at(-1)!.step.kind, "champion");

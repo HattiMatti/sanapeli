@@ -10,6 +10,7 @@ import {
   wordFromPath,
   type Board,
   type GameSettings,
+  type TeamId,
 } from "../shared/rules.ts";
 import type {
   GameState,
@@ -21,6 +22,7 @@ import type {
   RoundResults,
   SecretFinder,
   SubmitResult,
+  TeamTally,
 } from "../shared/protocol.ts";
 import { revealDuration } from "../shared/reveal.ts";
 import { SECRET_BONUS, TWIST_TYPES, scoreFind, type Twist } from "../shared/twists.ts";
@@ -68,6 +70,7 @@ interface Player {
   connected: boolean;
   ready: boolean;
   total: number;
+  team: TeamId | null;
   finds: Find[];
 }
 
@@ -128,6 +131,7 @@ export class Game {
         connected: true,
         ready: false,
         total: 0,
+        team: this.settings.teams ? this.nextTeam() : null,
         finds: [],
       });
     }
@@ -145,7 +149,20 @@ export class Game {
   /** Removes a player who left or joined twice; their phone has to sign up again to play. */
   kick(id: string): void {
     if (!this.players.delete(id)) return;
-    if (this.results) this.results = { ...this.results, players: this.results.players.filter((player) => player.id !== id) };
+    if (this.results) {
+      const players = this.results.players.filter((player) => player.id !== id);
+      const teams = this.results.teams ? this.talliesFrom(players) : null;
+      const night = this.results.night?.teams
+        ? {
+            ...this.results.night,
+            teams: (["a", "b"] as const).map((teamId) => ({
+              id: teamId,
+              total: players.filter((player) => player.team === teamId).reduce((sum, player) => sum + player.total, 0),
+            })),
+          }
+        : this.results.night;
+      this.results = { ...this.results, players, teams, night };
+    }
     this.ensureHost();
     this.onChange();
   }
@@ -176,11 +193,35 @@ export class Game {
 
   changeSettings(settings: unknown, actorId?: string): void {
     if ((actorId !== undefined && actorId !== this.hostId) || this.phase === "playing" || !isValidSettings(settings)) return;
-    const { size, minLength, seconds, style, nightRounds } = settings;
+    const { size, minLength, seconds, style, nightRounds, teams } = settings;
     if (style !== this.settings.style || nightRounds !== this.settings.nightRounds) this.nightRound = 0;
+    const enablingTeams = teams && !this.settings.teams;
     const extras = PARTY_EXTRAS.filter((extra) => settings.extras.includes(extra));
-    this.settings = { size, minLength, seconds, style, nightRounds, extras };
+    this.settings = { size, minLength, seconds, style, nightRounds, extras, teams };
+    if (!teams) {
+      for (const player of this.players.values()) player.team = null;
+    } else if (enablingTeams) {
+      this.dealTeams();
+    }
     this.onChange();
+  }
+
+  /** Join order: first player Punaiset, second Siniset, and so on. */
+  private dealTeams(): void {
+    let index = 0;
+    for (const player of this.players.values()) {
+      player.team = index % 2 === 0 ? "a" : "b";
+      index++;
+    }
+  }
+
+  /** The side with fewer players, Punaiset when the sides are even. */
+  private nextTeam(): TeamId {
+    const counts = { a: 0, b: 0 };
+    for (const player of this.players.values()) {
+      if (player.team) counts[player.team]++;
+    }
+    return counts.a <= counts.b ? "a" : "b";
   }
 
   /** `board`, `twist` and `secret` are for tests; normally they are generated. */
@@ -275,7 +316,7 @@ export class Game {
         .sort((a, b) => b.points - a.points || b.word.length - a.word.length || a.word.localeCompare(b.word, "fi"));
       const score = words.reduce((sum, word) => sum + word.points, 0);
       player.total += score;
-      return { id: player.id, name: player.name, emoji: player.emoji, score, total: player.total, words };
+      return { id: player.id, name: player.name, emoji: player.emoji, team: player.team, score, total: player.total, words };
     });
     players.sort((a, b) => b.score - a.score || b.total - a.total);
 
@@ -288,6 +329,7 @@ export class Game {
     const results: RoundResults = {
       round: this.round,
       players,
+      teams: this.teamTallies(players),
       awards: this.awards(),
       missed,
       possibleCount: this.possibleWords.size,
@@ -321,7 +363,31 @@ export class Game {
           .filter((player) => player.total === top && top > 0)
           .map(({ id, name, emoji, total }) => ({ id, name, emoji, total }))
       : [];
-    return { round: this.nightRound, of, final, champions, longestWord: this.nightLongest };
+    return { round: this.nightRound, of, final, champions, longestWord: this.nightLongest, teams: this.nightTeams() };
+  }
+
+  private nightTeams(): NightStatus["teams"] {
+    if (!this.settings.teams) return null;
+    return (["a", "b"] as const).map((id) => ({
+      id,
+      total: [...this.players.values()].filter((player) => player.team === id).reduce((sum, player) => sum + player.total, 0),
+    }));
+  }
+
+  private teamTallies(players: PlayerResult[]): TeamTally[] | null {
+    if (!this.settings.teams) return null;
+    return this.talliesFrom(players);
+  }
+
+  private talliesFrom(players: PlayerResult[]): TeamTally[] {
+    return (["a", "b"] as const).map((id) => {
+      const members = players.filter((player) => player.team === id);
+      return {
+        id,
+        score: members.reduce((sum, player) => sum + player.score, 0),
+        total: members.reduce((sum, player) => sum + player.total, 0),
+      };
+    });
   }
 
   skipReveal(): void {
@@ -379,6 +445,7 @@ export class Game {
         wordCount: player.finds.length,
         lastWordLength: last?.word.length ?? 0,
         lastWordBoosted: last?.boosted ?? false,
+        team: player.team,
       };
     });
     const you = playerId ? this.players.get(playerId) : undefined;

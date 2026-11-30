@@ -1,4 +1,4 @@
-import type { Board, GameSettings } from "./rules.ts";
+import type { Board, GameSettings, TeamId } from "./rules.ts";
 import type { Twist } from "./twists.ts";
 
 export type Phase = "lobby" | "playing" | "results";
@@ -17,6 +17,8 @@ export interface PlayerSummary {
   lastWordLength: number;
   /** Whether the latest word got the round's twist bonus. */
   lastWordBoosted: boolean;
+  /** Set while Joukkueet is on. */
+  team: TeamId | null;
 }
 
 export interface FoundWord {
@@ -44,7 +46,16 @@ export interface PlayerResult {
   emoji: string;
   score: number;
   total: number;
+  team: TeamId | null;
   words: ResultWord[];
+}
+
+export interface TeamTally {
+  id: TeamId;
+  /** Points this round. */
+  score: number;
+  /** Night total, the sum of the side's personal totals. */
+  total: number;
 }
 
 /** Ties share an award, so every award can have several winners. Null when nobody found a word. */
@@ -61,11 +72,15 @@ export interface NightStatus {
   /** Highest totals once the night is over; empty before that. */
   champions: { id: string; name: string; emoji: string; total: number }[];
   longestWord: { id: string; name: string; word: string } | null;
+  /** Both sides during a team night, in Punaiset then Siniset order. */
+  teams: { id: TeamId; total: number }[] | null;
 }
 
 export interface RoundResults {
   round: number;
   players: PlayerResult[];
+  /** Round and night totals per side, or null when the round was not played in teams. */
+  teams: TeamTally[] | null;
   awards: RoundAwards;
   missed: string[];
   possibleCount: number;
