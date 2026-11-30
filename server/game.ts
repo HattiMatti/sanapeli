@@ -94,6 +94,8 @@ export class Game {
   settings: GameSettings = { ...DEFAULT_SETTINGS };
   /** Round number within the current game night, 0 when no night is under way. */
   nightRound = 0;
+  /** The player allowed to choose the mode and start rounds. */
+  hostId: string | null = null;
 
   private nightLongest: NightStatus["longestWord"] = null;
   private possibleWords = new Set<string>();
@@ -129,6 +131,7 @@ export class Game {
         finds: [],
       });
     }
+    this.ensureHost();
     this.onChange();
   }
 
@@ -143,7 +146,25 @@ export class Game {
   kick(id: string): void {
     if (!this.players.delete(id)) return;
     if (this.results) this.results = { ...this.results, players: this.results.players.filter((player) => player.id !== id) };
+    this.ensureHost();
     this.onChange();
+  }
+
+  controls(actorId: string | null): boolean {
+    return actorId !== null && actorId === this.hostId;
+  }
+
+  /** The current host hands the role to another player. */
+  nominate(actorId: string, playerId: string): void {
+    if (!this.controls(actorId) || !this.players.has(playerId) || playerId === this.hostId) return;
+    this.hostId = playerId;
+    this.onChange();
+  }
+
+  private ensureHost(): void {
+    if (this.hostId && this.players.has(this.hostId)) return;
+    const next = [...this.players.values()].find((player) => player.connected) ?? [...this.players.values()][0];
+    this.hostId = next?.id ?? null;
   }
 
   setReady(id: string, ready: unknown): void {
@@ -153,8 +174,8 @@ export class Game {
     this.onChange();
   }
 
-  changeSettings(settings: unknown): void {
-    if (this.phase === "playing" || !isValidSettings(settings)) return;
+  changeSettings(settings: unknown, actorId?: string): void {
+    if ((actorId !== undefined && actorId !== this.hostId) || this.phase === "playing" || !isValidSettings(settings)) return;
     const { size, minLength, seconds, style, nightRounds } = settings;
     if (style !== this.settings.style || nightRounds !== this.settings.nightRounds) this.nightRound = 0;
     const extras = PARTY_EXTRAS.filter((extra) => settings.extras.includes(extra));
@@ -178,6 +199,7 @@ export class Game {
       player.finds = [];
       player.ready = false;
     }
+    this.ensureHost();
     if (board) {
       this.board = board;
       this.possibleWords = new Set();
@@ -383,6 +405,7 @@ export class Game {
         : null,
       results: this.results,
       settings: this.settings,
+      hostId: this.hostId,
       joinUrl,
     };
   }

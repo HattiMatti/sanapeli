@@ -319,6 +319,27 @@ test("removed players disappear from the game and the results", () => {
   assert.equal(game.players.get("a")!.total, 0, "joining again starts from zero");
 });
 
+test("the first player hosts, and only they can change the mode or pass the role", () => {
+  const game = new Game(new Dictionary(["talo"]), () => {}, fakeClock().clock);
+  game.join("a", "Aino");
+  game.join("b", "Bertta");
+  assert.equal(game.stateFor(null, "").hostId, "a");
+  assert.equal(game.controls("b"), false);
+
+  game.changeSettings({ ...CLASSIC, size: 6 }, "b");
+  assert.equal(game.settings.size, CLASSIC.size, "another player cannot change the mode");
+  game.nominate("b", "b");
+  assert.equal(game.hostId, "a", "only the host can hand the role over");
+
+  game.nominate("a", "b");
+  assert.equal(game.hostId, "b");
+  game.changeSettings({ ...CLASSIC, size: 6 }, "b");
+  assert.equal(game.settings.size, 6);
+
+  game.kick("b");
+  assert.equal(game.hostId, "a", "removing the host passes the role on");
+});
+
 test("names are trimmed and limited", () => {
   assert.equal(cleanName("  Matti   Meikäläinen  "), "Matti Meikäläine");
   assert.equal(cleanName(""), "Pelaaja");

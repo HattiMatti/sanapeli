@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { statSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -93,6 +94,7 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
       game.skipReveal();
       return;
     case "kick":
+      if (client.playerId !== null && !game.controls(client.playerId)) return;
       for (const [playerSocket, playerClient] of clients) {
         if (playerClient.playerId !== message.playerId) continue;
         playerClient.playerId = null;
@@ -100,14 +102,17 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
       }
       game.kick(message.playerId);
       return;
+    case "host":
+      if (client.playerId) game.nominate(client.playerId, message.playerId);
+      return;
     case "start":
-      game.start();
+      if (game.controls(client.playerId)) game.start();
       return;
     case "settings":
-      game.changeSettings(message.settings);
+      game.changeSettings(message.settings, client.playerId ?? "");
       return;
     case "reset-scores":
-      game.resetScores();
+      if (client.playerId === null || game.controls(client.playerId)) game.resetScores();
       return;
     case "submit":
       if (!client.playerId) return;
@@ -197,10 +202,21 @@ if (PRODUCTION) {
   httpServer.on("request", (req, res) => vite.middlewares(req, res));
 }
 
+/** Opens the big screen in the default browser. A missing browser must not stop the server. */
+function openHostWindow(url: string): void {
+  const child =
+    process.platform === "win32"
+      ? spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true })
+      : spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+  child.on("error", () => console.log(`Selainta ei saatu auki. Avaa itse: ${url}`));
+  child.unref();
+}
+
 httpServer.listen(PORT, "0.0.0.0", async () => {
   console.log(await QRCode.toString(joinUrl, { type: "terminal", small: true }));
   console.log(`Puhelimet: avaa ${joinUrl} (samassa Wi-Fi-verkossa)`);
   console.log(`Isolle näytölle: ${joinUrl}/host`);
   if (addresses.length > 1) console.log(`Muut osoitteet: ${addresses.slice(1).join(", ")}`);
   if (!PRODUCTION) console.log("Kehitystila: muutokset päivittyvät automaattisesti.");
+  else openHostWindow(`http://127.0.0.1:${PORT}/host`);
 });

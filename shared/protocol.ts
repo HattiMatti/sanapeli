@@ -96,6 +96,8 @@ export interface GameState {
   results: RoundResults | null;
   /** The mode for the current round, or the next one between rounds. */
   settings: GameSettings;
+  /** The player who chooses the mode and starts rounds. Null before anyone has joined. */
+  hostId: string | null;
   joinUrl: string;
 }
 
@@ -114,6 +116,7 @@ export type ClientMessage =
   | { type: "submit"; path: number[] }
   | { type: "skip-reveal" }
   | { type: "kick"; playerId: string }
+  | { type: "host"; playerId: string }
   | { type: "reset-scores" };
 
 export type ServerMessage =

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { ClientMessage, RejectReason } from "../../shared/protocol.ts";
-import { AVATAR_EMOJIS, wordFromPath, type GameSettings } from "../../shared/rules.ts";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { RejectReason } from "../../shared/protocol.ts";
+import { AVATAR_EMOJIS, wordFromPath } from "../../shared/rules.ts";
 import { isRushOn } from "../../shared/twists.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, ModePicker, PlayerChips, Results, SecretBadge, Timer, TwistBadge, modeLabel } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, GameMenu, PlayerChips, Results, SecretBadge, Timer, TitleMark, TwistBadge } from "./common.tsx";
+import { SKINS, canEquip, dismissUnlock, equipSkin, progressLabel, recordFind, recordRound, skinById, useSkins, type SkinId, type SkinState } from "./skins.ts";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
@@ -111,7 +112,7 @@ function NameForm({ initialName, initialEmoji, removed, onSubmit }: NameFormProp
           ))}
         </div>
         <button className="primary" disabled={!name.trim()}>
-          Liity peliin
+          {initialName && !removed ? "Tallenna" : "Liity peliin"}
         </button>
       </form>
       <Attribution />
@@ -119,24 +120,95 @@ function NameForm({ initialName, initialEmoji, removed, onSubmit }: NameFormProp
   );
 }
 
-interface OptionsProps {
-  settings: GameSettings;
-  prefix?: string;
-  connected: boolean;
-  send: (message: ClientMessage) => void;
-}
-
-function Options({ settings, prefix = "", connected, send }: OptionsProps) {
+function SkinPicker({ skins }: { skins: SkinState }) {
   const [open, setOpen] = useState(false);
+  const equipped = skins.equipped ? skinById(skins.equipped).name : "Perus";
   return (
-    <div className="phone-options">
-      <button className="mode-badge options-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {prefix}
-        {modeLabel(settings)} <span className="options-icon">{open ? "✕" : "⚙️ Asetukset"}</span>
+    <section className="skin-picker">
+      <button type="button" className="secondary skin-summary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        Ulkoasut · {equipped}
       </button>
       {open && (
-        <div className="options-panel">
-          <ModePicker settings={settings} onChange={(changed) => connected && send({ type: "settings", settings: changed })} />
+        <div className="skin-options">
+          <button type="button" className={`skin-option ${skins.equipped === null ? "active" : ""}`} aria-pressed={skins.equipped === null} onClick={() => equipSkin(null)}>
+            <span className="skin-name">Perus</span>
+            <small>Nykyinen ilme</small>
+          </button>
+          {SKINS.map((skin) => {
+            const unlocked = canEquip(skins.progress, skin.id);
+            return (
+              <button
+                key={skin.id}
+                type="button"
+                className={`skin-option skin-${skin.id} ${skins.equipped === skin.id ? "active" : ""}`}
+                aria-pressed={skins.equipped === skin.id}
+                disabled={!unlocked}
+                title={unlocked ? skin.name : skin.hint}
+                onClick={() => equipSkin(skin.id)}
+              >
+                <span className="skin-name">{skin.name}</span>
+                <small>{unlocked ? skin.rank : progressLabel(skins.progress, skin.id)}</small>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function UnlockNote({ id }: { id: SkinId }) {
+  const skin = skinById(id);
+  return (
+    <p className="skin-unlock">
+      Avasit ulkoasun {skin.name}.
+      <button type="button" className="secondary" onClick={() => equipSkin(id)}>
+        Ota käyttöön
+      </button>
+      <button type="button" className="secondary" onClick={dismissUnlock}>
+        Sulje
+      </button>
+    </p>
+  );
+}
+
+function Nominate({ players, youId, onNominate }: { players: { id: string; name: string; emoji: string }[]; youId: string; onNominate: (playerId: string) => void }) {
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const others = players.filter((player) => player.id !== youId);
+  const chosen = others.find((player) => player.id === chosenId);
+  if (others.length === 0) return null;
+  return (
+    <div className="nominate">
+      <p className="muted">Anna isännyys</p>
+      <div className="nominate-list">
+        {others.map((player) => (
+          <button key={player.id} className="secondary" onClick={() => setChosenId(player.id)}>
+            {player.emoji} {player.name}
+          </button>
+        ))}
+      </div>
+      {chosen && (
+        <div className="modal-backdrop" onClick={() => setChosenId(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="host-modal-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="host-modal-title">Vaihdetaanko isäntä?</h2>
+            <p>
+              Tehdäänkö {chosen.emoji} {chosen.name} isännäksi?
+            </p>
+            <div className="modal-actions">
+              <button className="secondary" onClick={() => setChosenId(null)}>
+                Ei
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  onNominate(chosen.id);
+                  setChosenId(null);
+                }}
+              >
+                Kyllä
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -164,6 +236,21 @@ export function Phone() {
   const revealing = useBefore(state?.phase === "results" ? (state.results?.reveal?.endsAt ?? null) : null, clockOffset);
   useWakeLock(playing);
   const soundControls = useSoundControls();
+  const skins = useSkins();
+  const playRef = useRef({ party: false, words: [] as { word: string; points: number }[] });
+  const comboRef = useRef(0);
+  const roundRef = useRef<number | null>(null);
+  const notedFind = useRef<number | null>(null);
+  const countedResult = useRef<NonNullable<typeof state>["results"]>(null);
+  if (state?.phase === "playing") {
+    playRef.current = { party: state.settings.style === "party", words: state.you?.words ?? [] };
+    if (roundRef.current !== state.round) {
+      roundRef.current = state.round;
+      comboRef.current = 0;
+    }
+  } else {
+    roundRef.current = null;
+  }
 
   const twist = state?.phase === "playing" ? state.twist : null;
   const rushOn = state?.phase === "playing" && isRushOn(twist, now, state.endsAt);
@@ -178,6 +265,18 @@ export function Phone() {
     if (!feedback) return;
     setShowFeedback(true);
     const { result } = feedback;
+    if (notedFind.current !== feedback.id) {
+      notedFind.current = feedback.id;
+      if (result.ok) {
+        comboRef.current += 1;
+        const { party, words } = playRef.current;
+        const listed = words.some((word) => word.word === result.word);
+        const score = words.reduce((sum, word) => sum + word.points, 0) + (listed ? 0 : result.points);
+        recordFind({ length: result.word.length, score, combo: comboRef.current, party });
+      } else {
+        comboRef.current = 0;
+      }
+    }
     if (result.ok && result.secret) sounds.fanfare();
     else if (result.ok) sounds.found(result.word.length);
     else if (result.reason === "already-found") sounds.duplicate();
@@ -186,6 +285,15 @@ export function Phone() {
     const timer = setTimeout(() => setShowFeedback(false), FEEDBACK_MS);
     return () => clearTimeout(timer);
   }, [feedback]);
+
+  useEffect(() => {
+    if (!state || state.phase !== "results" || !state.results || countedResult.current === state.results) return;
+    countedResult.current = state.results;
+    const me = state.results.players.find((player) => player.id === id);
+    if (!me) return;
+    const top = Math.max(0, ...state.results.players.map((player) => player.score));
+    recordRound({ players: state.results.players.length, won: me.score > 0 && me.score === top, score: me.score });
+  }, [state, id]);
 
   if (editingName || !name) {
     return (
@@ -215,30 +323,49 @@ export function Phone() {
   }
 
   const you = state.players.find((player) => player.id === id);
+  const isHost = you?.id === state.hostId;
+  const host = state.players.find((player) => player.id === state.hostId);
 
   if (state.phase === "lobby") {
+    const chips = (
+      <PlayerChips players={state.players} youId={id} hostId={state.hostId} onYou={() => setEditingName(true)} />
+    );
     return (
-      <main className="screen center">
+      <main className="screen phone-lobby">
         <ConnectionBanner connected={connected} />
-        <h1 className="logo">Sanapeli</h1>
-        <p>
-          Hei, {emoji} <strong>{name}</strong>!{" "}
-          <button className="link" onClick={() => setEditingName(true)}>
-            Vaihda nimi
-          </button>
-        </p>
-        <PlayerChips players={state.players} youId={id} />
-        <Options settings={state.settings} connected={connected} send={send} />
-        <button
-          className={`ready-button ${you?.ready ? "active" : ""}`}
-          onClick={() => send({ type: "ready", ready: !you?.ready })}
-          disabled={!connected}
-        >
-          {you?.ready ? "✓ Olet valmis" : "Olen valmis"}
-        </button>
-        <button className="primary big" onClick={() => send({ type: "start" })} disabled={!connected}>
-          Aloita kierros
-        </button>
+        {isHost ? (
+          <>
+            <GameMenu
+              compact
+              top={chips}
+              settings={state.settings}
+              onChange={(settings) => connected && send({ type: "settings", settings })}
+              ready={
+                state.players.some((player) => player.id !== id) &&
+                state.players.every((player) => player.id === id || player.ready || !player.connected)
+              }
+              canStart={connected && state.players.length > 0}
+              onStart={() => send({ type: "start" })}
+            />
+            <Nominate players={state.players} youId={id} onNominate={(playerId) => send({ type: "host", playerId })} />
+          </>
+        ) : (
+          <>
+            <TitleMark compact />
+            {chips}
+            <p className="waiting">{host ? `Odotetaan isäntää ${host.name}` : "Odotetaan isäntää"}</p>
+            <p className="muted">Isäntä valitsee pelin ja aloittaa kierroksen.</p>
+            <button
+              className={`ready-button ${you?.ready ? "active" : ""}`}
+              onClick={() => send({ type: "ready", ready: !you?.ready })}
+              disabled={!connected}
+            >
+              {you?.ready ? "✓ Olet valmis" : "Olen valmis"}
+            </button>
+          </>
+        )}
+        {skins.justUnlocked && <UnlockNote id={skins.justUnlocked} />}
+        <SkinPicker skins={skins} />
         <button className="secondary" onClick={soundControls.toggleMuted}>
           {soundControls.muted ? "Äänet: pois" : "Äänet: päällä"}
         </button>
@@ -270,12 +397,13 @@ export function Phone() {
         <div className="results-controls">
           <header className="bar">
             <h2>Kierros {state.results.round}</h2>
-            {!night?.final && (
+            {isHost && !night?.final && (
               <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
                 Uusi kierros
               </button>
             )}
           </header>
+          {!night?.final && !isHost && <p className="waiting">Odotetaan, että isäntä aloittaa seuraavan kierroksen.</p>}
           {!night?.final && (
             <button
               className={`ready-button ${you?.ready ? "active" : ""}`}
@@ -285,7 +413,12 @@ export function Phone() {
               {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
             </button>
           )}
-          {!night && <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />}
+          {isHost && !night?.final && (
+            <button className="secondary" onClick={() => send({ type: "reset-scores" })}>
+              Valikkoon
+            </button>
+          )}
+          {isHost && <Nominate players={state.players} youId={id} onNominate={(playerId) => send({ type: "host", playerId })} />}
           {night?.final && <p className="muted">Peli-ilta ohi – peli palaa pian valikkoon.</p>}
         </div>
         <Results key={state.results.round} results={state.results} youId={id} />
@@ -319,15 +452,21 @@ export function Phone() {
 
   const flash = showFeedback && result ? (result.ok ? "ok" : result.reason === "already-found" ? "dup" : "bad") : null;
 
+  const skin = skins.equipped;
+
   return (
-    <main className="screen play">
+    <main className={`screen play${skin ? ` skin-${skin}` : ""}`}>
       <ConnectionBanner connected={connected} />
-      <header className="bar">
-        <span className="stat">{you?.name ?? name}</span>
-        <Timer remainingMs={beforeStart ? state.endsAt - state.startsAt : state.endsAt - now} />
-        <span className="stat">
-          {score} p · {words.length} sanaa
-        </span>
+      {skins.justUnlocked && <UnlockNote id={skins.justUnlocked} />}
+      <header className="play-hud">
+        {skin && <p className="skin-kicker">{skinById(skin).kicker}</p>}
+        <div className="bar">
+          <span className="stat">{you?.name ?? name}</span>
+          <Timer remainingMs={beforeStart ? state.endsAt - state.startsAt : state.endsAt - now} />
+          <span className="stat">
+            {score} p · {words.length} sanaa
+          </span>
+        </div>
       </header>
       {(twist || state.secret) && (
         <div className="play-extras">
@@ -335,7 +474,7 @@ export function Phone() {
           {state.secret && <SecretBadge length={state.secret.length} foundBy={state.secret.foundBy} compact />}
         </div>
       )}
-      <div className="word-display">{display}</div>
+      <div className={`word-display ${path.length > 0 || (showFeedback && result) ? "filled" : ""}`}>{display}</div>
       <div className={`board-area ${beforeStart ? "waiting" : ""}`}>
         <Grid
           board={board}

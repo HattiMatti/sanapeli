@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { ClientMessage, GameState, NightStatus, PlayerResult, PlayerSummary, RoundResults } from "../../shared/protocol.ts";
 import { LETTER_MS, RANK_STEP_MS, revealSteps, stepAt, type RevealStep } from "../../shared/reveal.ts";
-import { COUNTDOWN_MS, findPath, type Board, type GameSettings } from "../../shared/rules.ts";
+import { COUNTDOWN_MS, findPath, type Board } from "../../shared/rules.ts";
 import { SECRET_BONUS, isRushOn, type Twist } from "../../shared/twists.ts";
 import { detectAnnouncements, newMemory, type Announcement } from "./announcements.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
@@ -13,8 +13,8 @@ import {
   Awards,
   ConnectionBanner,
   Countdown,
-  ModePicker,
   Results,
+  TitleMark,
   SecretBadge,
   TwistBadge,
   avatarColor,
@@ -120,39 +120,36 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
     );
   }
 
-  const start = () => send({ type: "start" });
   const remove = (player: { id: string; name: string }) =>
     confirm(`Poistetaanko ${player.name} pelistä?`) && send({ type: "kick", playerId: player.id });
-  const picker = <ModePicker settings={state.settings} onChange={(settings) => send({ type: "settings", settings })} />;
-
   if (state.phase === "lobby") {
     const allReady = state.players.length > 0 && state.players.every((player) => player.ready || !player.connected);
     return (
-      <main className="screen center host">
+      <main className="screen center host lobby">
         <ConnectionBanner connected={connected} />
-        <div className="lobby-columns">
-          <section>
-            <h1 className="logo huge">Sanapeli</h1>
-            <p className="lead">Liity puhelimella samasta Wi-Fi-verkosta</p>
-            <JoinCode url={state.joinUrl} />
-          </section>
-          <section>
-            {state.players.length === 0 ? (
-              <p className="muted">Ei vielä pelaajia.</p>
-            ) : (
-              <ul className="player-cards">
-                {state.players.map((player) => (
-                  <PlayerCard key={player.id} player={player} live={false} onRemove={() => remove(player)} />
-                ))}
-              </ul>
-            )}
+        <TitleMark />
+        <p className="lead lobby-lead">Liity puhelimella samasta Wi-Fi-verkosta</p>
+        <div className="lobby-dock">
+          <JoinCode url={state.joinUrl} />
+          <section className="lobby-side">
+            <HostStatus players={state.players} hostId={state.hostId} settingsLabel={modeLabel(state.settings)} />
             {allReady && <p className="all-ready">Kaikki valmiina!</p>}
-            {picker}
-            <button className="primary big" onClick={start} disabled={state.players.length === 0}>
-              Aloita kierros
-            </button>
           </section>
         </div>
+        <section className="lobby-players">
+          {state.players.length === 0 ? (
+            <p className="muted">Ei vielä pelaajia.</p>
+          ) : (
+            <div className="lobby-stand">
+              <ul className="player-cards">
+                {state.players.map((player) => (
+                  <PlayerCard key={player.id} player={player} live={false} host={player.id === state.hostId} onRemove={() => remove(player)} />
+                ))}
+              </ul>
+              <div className="lobby-shelf" aria-hidden="true" />
+            </div>
+          )}
+        </section>
         <Attribution />
       </main>
     );
@@ -175,31 +172,16 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
             {night?.final ? (
               <MenuButton onMenu={toMenu} />
             ) : (
-              <>
-                <button className="secondary" onClick={() => confirm("Nollataanko kokonaispisteet?") && toMenu()}>
-                  Nollaa pisteet
-                </button>
-                <button className="primary" onClick={start}>
-                  Uusi kierros
-                </button>
-              </>
+              <button className="secondary" onClick={toMenu}>
+                Valikkoon
+              </button>
             )}
           </div>
         </header>
-        <div className={`host-columns ${night ? "scores-only" : ""}`}>
+        <div className="host-columns">
           <Results key={state.results.round} results={state.results} big onRemove={remove} />
-          {!night && (
-            <aside className="results-controls">
-              <NextRound settings={state.settings} onChange={(settings) => send({ type: "settings", settings })} />
-              {state.board && (
-                <div className="board-slot">
-                  <Grid board={state.board} disabled />
-                </div>
-              )}
-              <JoinCode url={state.joinUrl} small />
-            </aside>
-          )}
         </div>
+        <JoinCode url={state.joinUrl} corner />
       </main>
     );
   }
@@ -220,11 +202,14 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
     />
   );
   const cards = (
-    <ul className="player-cards">
-      {state.players.map((player) => (
-        <PlayerCard key={player.id} player={player} leading={topCount > 0 && player.wordCount === topCount} />
-      ))}
-    </ul>
+    <div className="lobby-stand">
+      <ul className="player-cards">
+        {state.players.map((player) => (
+          <PlayerCard key={player.id} player={player} leading={topCount > 0 && player.wordCount === topCount} />
+        ))}
+      </ul>
+      <div className="lobby-shelf" aria-hidden="true" />
+    </div>
   );
   const crowded = state.players.length > 6 ? "crowded" : "";
 
@@ -267,18 +252,21 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
   );
 }
 
-/** Next-round settings stay folded so the board and the join code fit the window. */
-function NextRound({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
-  const [open, setOpen] = useState(false);
+function HostStatus({ players, hostId, settingsLabel }: { players: PlayerSummary[]; hostId: string | null; settingsLabel: string }) {
+  const host = players.find((player) => player.id === hostId);
   return (
-    <section className="next-mode">
-      <h3>Seuraava kierros</h3>
-      <button type="button" className="next-toggle" aria-expanded={open} onClick={() => setOpen((open) => !open)}>
-        <span>{modeLabel(settings)}</span>
-        <span className="options-icon">{open ? "Sulje" : "Asetukset"}</span>
-      </button>
-      {open && <ModePicker settings={settings} onChange={onChange} />}
-    </section>
+    <div className="host-status-card">
+      <h2 className="menu-heading">{host ? "Isäntä" : "Ei isäntää"}</h2>
+      {host ? (
+        <p className="lead">
+          {host.emoji} {host.name}
+        </p>
+      ) : (
+        <p className="lead">Ensimmäinen pelaaja on isäntä.</p>
+      )}
+      <p className="mode-hint">{settingsLabel}</p>
+      <p className="muted">Isäntä valitsee pelin puhelimellaan ja aloittaa kierroksen.</p>
+    </div>
   );
 }
 
@@ -286,6 +274,7 @@ interface PlayerCardProps {
   player: PlayerSummary;
   leading?: boolean;
   live?: boolean;
+  host?: boolean;
   onRemove?: () => void;
 }
 
@@ -315,7 +304,7 @@ function MenuButton({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-function PlayerCard({ player, leading = false, live = true, onRemove }: PlayerCardProps) {
+function PlayerCard({ player, leading = false, live = true, host = false, onRemove }: PlayerCardProps) {
   const previous = useRef(player.wordCount);
   const [bump, setBump] = useState(0);
   useEffect(() => {
@@ -332,6 +321,7 @@ function PlayerCard({ player, leading = false, live = true, onRemove }: PlayerCa
       )}
       <Avatar player={player} />
       <div className="player-name">{player.name}</div>
+      {!live && host && <div className="host-tag">Isäntä</div>}
       {!live && player.ready && <div className="ready-tag">✓ Valmis</div>}
       {live && (
         <div className="player-count" key={bump}>
@@ -461,8 +451,8 @@ function useRevealSounds(current: ReturnType<typeof stepAt>) {
     } else if (step.kind === "best" || step.kind === "missed" || step.kind === "secret") {
       sounds.letter(count - 1);
       let done = () => sounds.found(step.word.length);
-      if (step.kind === "missed" || (step.kind === "secret" && !step.foundBy)) done = sounds.groan;
-      else if (step.kind === "secret") done = sounds.fanfare;
+      if (step.kind === "missed") done = sounds.groan;
+      if (step.kind === "secret") done = sounds.fanfare;
       if (count === step.word.length) setTimeout(done, 250);
     }
   });
@@ -525,7 +515,7 @@ function RevealShow({ results, board, now, onSkip }: RevealShowProps) {
       panel = (
         <>
           <p className="reveal-kicker">🤫 Salainen sana</p>
-          <div className={`reveal-word ${step.foundBy ? "secret-word" : "missed-word"}`}>{step.word.slice(0, count).toUpperCase()}</div>
+          <div className="reveal-word secret-word">{step.word.slice(0, count).toUpperCase()}</div>
           {done && step.foundBy && (
             <div className="reveal-player">
               <Avatar player={step.foundBy} />
@@ -534,7 +524,6 @@ function RevealShow({ results, board, now, onSkip }: RevealShowProps) {
               </span>
             </div>
           )}
-          {done && !step.foundBy && <div className="reveal-points muted">Kukaan ei löytänyt</div>}
         </>
       );
       break;

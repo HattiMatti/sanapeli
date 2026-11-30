@@ -61,13 +61,13 @@ test("steps follow each other without gaps", () => {
   assert.equal(stepAt(steps, -1), null);
 });
 
-test("the secret word comes before the awards and is not shown twice", () => {
+test("a found secret word comes before the awards; an unfound one is skipped", () => {
   const players = [player("a", 9, 9, ["kissa"])];
   const kinds = (round: RoundResults) => revealSteps(round).map(({ step }) => step.kind);
   const found = { word: "kissat", path: [4, 5, 6, 7, 10, 11], foundBy: { id: "a", name: "a", emoji: "" } };
   assert.deepEqual(kinds(results(players, { secret: found })), ["intro", "best", "secret", "award", "award", "missed", "ranking"]);
   const unfound = { word: "talossa", path: [0, 1, 2, 3, 4, 5, 6], foundBy: null };
-  assert.deepEqual(kinds(results(players, { secret: unfound })), ["intro", "best", "secret", "award", "award", "ranking"]);
+  assert.deepEqual(kinds(results(players, { secret: unfound })), ["intro", "best", "award", "award", "missed", "ranking"]);
 });
 
 test("a round nobody played is a short show", () => {

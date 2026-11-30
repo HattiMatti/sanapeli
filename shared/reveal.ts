@@ -47,11 +47,10 @@ export function revealSteps(results: RoundResults): TimedStep[] {
     });
   }
   const { secret } = results;
-  if (secret) steps.push({ step: { kind: "secret", ...secret }, ms: secret.word.length * LETTER_MS + SECRET_HOLD_MS });
+  if (secret?.foundBy) steps.push({ step: { kind: "secret", ...secret }, ms: secret.word.length * LETTER_MS + SECRET_HOLD_MS });
   if (results.awards.mostWords) steps.push({ step: { kind: "award", award: "mostWords" }, ms: AWARD_MS });
   if (results.awards.longestWord) steps.push({ step: { kind: "award", award: "longestWord" }, ms: AWARD_MS });
-  // An unfound secret word was already shown as nobody's find.
-  if (results.bestMissed && results.bestMissed.word !== secret?.word) {
+  if (results.bestMissed) {
     steps.push({ step: { kind: "missed", ...results.bestMissed }, ms: results.bestMissed.word.length * LETTER_MS + MISSED_HOLD_MS });
   }
   if (results.players.length > 0) {

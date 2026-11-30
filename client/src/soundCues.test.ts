@@ -26,6 +26,7 @@ function state(phase: GameState["phase"], players: PlayerSummary[], round = 1, e
     you: null,
     results: null,
     settings: { ...DEFAULT_SETTINGS, style: "classic" },
+    hostId: null,
     joinUrl: "",
     ...extra,
   };

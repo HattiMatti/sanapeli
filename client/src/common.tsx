@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { NightStatus, PlayerSummary, RoundAwards, RoundResults } from "../../shared/protocol.ts";
 import { rankingOrder } from "../../shared/reveal.ts";
 import {
@@ -13,12 +13,41 @@ import {
 } from "../../shared/rules.ts";
 import { GOLDEN_MULTIPLIER, LETTER_BONUS, RUSH_MULTIPLIER, SECRET_BONUS, type Twist } from "../../shared/twists.ts";
 
+const TITLE = "SANAPELI";
+
+/** The game's name, built from the same letter tiles as the board. */
+export function TitleMark({ compact = false }: { compact?: boolean }) {
+  const letters = TITLE.split("");
+  const tiles = letters.map((letter, index) => (
+    <span key={index} className={`title-tile ${index === 1 ? "gold" : ""}`}>
+      {letter}
+    </span>
+  ));
+  return (
+    <h1 className={`title-mark ${compact ? "compact" : ""}`}>
+      <span className="title-stage">
+        <span className="title-float" aria-hidden="true">Ä</span>
+        <span className="title-float two" aria-hidden="true">Ö</span>
+        <span className="title-float three" aria-hidden="true">★</span>
+        <span className="title-stack" aria-hidden="true">
+          <span className="title-tiles">
+            {tiles.slice(0, 4)}
+            <span className="title-tile">-</span>
+          </span>
+          <span className="title-tiles">{tiles.slice(4)}</span>
+        </span>
+      </span>
+      <span className="visually-hidden">Sanapeli</span>
+    </h1>
+  );
+}
+
 export function minutesLabel(seconds: number): string {
   return `${seconds / 60} min`;
 }
 
 export function nightRoundsLabel(rounds: number): string {
-  return rounds === 0 ? "Vapaa" : `${rounds} kierrosta`;
+  return rounds === 0 ? "1 kierros" : `${rounds} kierrosta`;
 }
 
 export function styleLabel({ style, nightRounds }: GameSettings): string {
@@ -158,18 +187,45 @@ export function Countdown({ remainingMs }: { remainingMs: number }) {
   );
 }
 
-export function PlayerChips({ players, youId }: { players: PlayerSummary[]; youId?: string }) {
+export function PlayerChips({
+  players,
+  youId,
+  hostId,
+  onYou,
+}: {
+  players: PlayerSummary[];
+  youId?: string;
+  hostId?: string | null;
+  /** Opens the name editor when the player taps their own chip. */
+  onYou?: () => void;
+}) {
   if (players.length === 0) return <p className="muted">Ei vielä pelaajia.</p>;
   return (
     <ul className="chips">
-      {players.map((player) => (
-        <li key={player.id} className={`chip ${player.connected ? "" : "offline"} ${player.id === youId ? "you" : ""}`}>
-          {player.emoji && <span>{player.emoji}</span>}
-          {player.name}
-          {player.ready && <span className="chip-ready">✓</span>}
-          {player.total > 0 && <span className="chip-score">{player.total}</span>}
-        </li>
-      ))}
+      {players.map((player) => {
+        const you = player.id === youId;
+        const className = `chip ${player.connected ? "" : "offline"} ${you ? "you" : ""}`;
+        const body = (
+          <>
+            {player.emoji && <span>{player.emoji}</span>}
+            {player.name}
+            {player.id === hostId && <span className="chip-host">Isäntä</span>}
+            {player.ready && <span className="chip-ready">✓</span>}
+            {player.total > 0 && <span className="chip-score">{player.total}</span>}
+          </>
+        );
+        return (
+          <li key={player.id}>
+            {you && onYou ? (
+              <button type="button" className={className} onClick={onYou} aria-label={`Vaihda nimi, ${player.name}`}>
+                {body}
+              </button>
+            ) : (
+              <span className={className}>{body}</span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -364,34 +420,15 @@ function partyHint(extras: PartyExtra[]): string {
   if (twists > 1) parts.push("Erikoisuudet vuorottelevat kierroksittain.");
   if (twists === 1) parts.push("Sama erikoisuus joka kierroksella.");
   if (extras.length === 0) parts.push("Ei erikoisuuksia.");
-  parts.push("Tulokset paljastetaan isolla ruudulla, ja halutessa pelataan peli-ilta voittajineen.");
+  parts.push("Tulokset paljastetaan isolla ruudulla.");
   return parts.join(" ");
 }
 
-export function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
+function RoundSettings({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
   return (
-    <div className="mode-picker">
+    <>
       <ModeRow
-        label="Pelityyli"
-        options={STYLES}
-        value={settings.style}
-        format={(style) => (style === "classic" ? "Klassinen" : "Juhla ✨")}
-        onChange={(style) => onChange({ ...settings, style })}
-      />
-      {settings.style === "party" && (
-        <>
-          <ExtrasRow extras={settings.extras} onChange={(extras) => onChange({ ...settings, extras })} />
-          <ModeRow
-            label="Peli-ilta"
-            options={NIGHT_ROUNDS_OPTIONS}
-            value={settings.nightRounds}
-            format={nightRoundsLabel}
-            onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
-          />
-        </>
-      )}
-      <ModeRow
-        label="Ruudukko"
+        label="Ruudukon koko"
         options={BOARD_SIZES}
         value={settings.size}
         format={(size) => `${size}×${size}`}
@@ -405,15 +442,129 @@ export function ModePicker({ settings, onChange }: { settings: GameSettings; onC
         onChange={(minLength) => onChange({ ...settings, minLength })}
       />
       <ModeRow
-        label="Kierroksen pituus"
+        label="Kierroksen kesto"
         options={ROUND_SECONDS_OPTIONS}
         value={settings.seconds}
         format={minutesLabel}
         onChange={(seconds) => onChange({ ...settings, seconds })}
       />
-      <p className="mode-hint">
-        {settings.style === "classic" ? "Pelkkä sananetsintä ilman erikoisuuksia." : partyHint(settings.extras)}
-      </p>
+    </>
+  );
+}
+
+/** Big-screen menu. The mode choice and the settings are separate steps; leaving the lobby starts over. */
+export function GameMenu({
+  settings,
+  onChange,
+  ready,
+  canStart,
+  onStart,
+  compact = false,
+  top,
+}: {
+  settings: GameSettings;
+  onChange: (settings: GameSettings) => void;
+  ready: boolean;
+  canStart: boolean;
+  onStart: () => void;
+  /** Smaller title screen, for the host's phone. */
+  compact?: boolean;
+  /** Sits under the title on the mode screen, and at the top of the settings screen. */
+  top?: ReactNode;
+}) {
+  const [step, setStep] = useState<"modes" | "settings">("modes");
+  const choose = (style: GameSettings["style"]) => {
+    onChange({ ...settings, style });
+    setStep("settings");
+  };
+
+  if (step === "modes") {
+    return (
+      <div className={`game-menu ${compact ? "compact" : ""}`}>
+        <TitleMark compact={compact} />
+        {top}
+        <div className="mode-cards">
+          <button type="button" className="mode-card" onClick={() => choose("classic")}>
+            <span className="mode-card-icon" aria-hidden="true">S</span>
+            <span className="mode-card-copy">
+              <span className="mode-card-title">Klassinen</span>
+              <span className="mode-card-detail">Sananetsintä</span>
+            </span>
+            <span className="mode-card-go" aria-hidden="true">▶</span>
+          </button>
+          <button type="button" className="mode-card party" onClick={() => choose("party")}>
+            <span className="mode-card-icon" aria-hidden="true">★</span>
+            <span className="mode-card-copy">
+              <span className="mode-card-title">Juhla ✨</span>
+              <span className="mode-card-detail">Erikoisuudet ja peli-ilta</span>
+            </span>
+            <span className="mode-card-go" aria-hidden="true">▶</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const party = settings.style === "party";
+  return (
+    <div className={`game-menu ${compact ? "compact" : ""}`}>
+      {top}
+      <button type="button" className="menu-back" onClick={() => setStep("modes")}>
+        ← Valitse peli
+      </button>
+      <h2 className="menu-heading">{party ? "Juhla ✨" : "Klassinen"}</h2>
+      <p className="menu-lead">{party ? "Erikoisuuksia ja halutessasi peli-ilta." : "Sananetsintä ilman erikoisuuksia."}</p>
+      {party && (
+        <div className="menu-party">
+          <ExtrasRow extras={settings.extras} onChange={(extras) => onChange({ ...settings, extras })} />
+          <ModeRow
+            label="Peli-ilta"
+            options={NIGHT_ROUNDS_OPTIONS}
+            value={settings.nightRounds}
+            format={nightRoundsLabel}
+            onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
+          />
+          <p className="mode-hint">{partyHint(settings.extras)}</p>
+        </div>
+      )}
+      <div className="menu-settings">
+        <h2 className="menu-title">Kierroksen asetukset</h2>
+        <RoundSettings settings={settings} onChange={onChange} />
+      </div>
+      {ready && <p className="all-ready">Kaikki valmiina!</p>}
+      <button className="primary big start-game" onClick={onStart} disabled={!canStart}>
+        Aloita kierros
+      </button>
+    </div>
+  );
+}
+
+export function ModePicker({ settings, onChange }: { settings: GameSettings; onChange: (settings: GameSettings) => void }) {
+  const party = settings.style === "party";
+  return (
+    <div className="mode-picker">
+      <ModeRow
+        label="Pelityyli"
+        options={STYLES}
+        value={settings.style}
+        format={(style) => (style === "classic" ? "Klassinen" : "Juhla ✨")}
+        onChange={(style) => onChange({ ...settings, style })}
+      />
+      {party && (
+        <>
+          <ExtrasRow extras={settings.extras} onChange={(extras) => onChange({ ...settings, extras })} />
+          <ModeRow
+            label="Peli-ilta"
+            options={NIGHT_ROUNDS_OPTIONS}
+            value={settings.nightRounds}
+            format={nightRoundsLabel}
+            onChange={(nightRounds) => onChange({ ...settings, nightRounds })}
+          />
+          <p className="mode-hint">{partyHint(settings.extras)}</p>
+        </>
+      )}
+      <RoundSettings settings={settings} onChange={onChange} />
+      {!party && <p className="mode-hint">Pelkkä sananetsintä ilman erikoisuuksia.</p>}
     </div>
   );
 }
