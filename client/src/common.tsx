@@ -10,6 +10,7 @@ import {
   STYLES,
   teamName,
   type GameSettings,
+  readiness,
   type PartyExtra,
   type TeamId,
 } from "../../shared/rules.ts";
@@ -233,6 +234,50 @@ export function PlayerChips({
         );
       })}
     </ul>
+  );
+}
+
+/** The next round can start once every connected player is ready; the label counts who is. */
+export function nextRoundLabel(players: PlayerSummary[]): { label: string; allReady: boolean } {
+  const { ready, waiting } = readiness(players);
+  if (waiting.length === 0) return { label: "Uusi kierros", allReady: true };
+  return { label: `Uusi kierros (${ready.length}/${ready.length + waiting.length} valmiina)`, allReady: false };
+}
+
+function ReadyGroup({ title, players, youId, kind }: { title: string; players: PlayerSummary[]; youId?: string; kind: string }) {
+  if (players.length === 0) return null;
+  return (
+    <div className={`ready-group ${kind}`}>
+      <h4>
+        {title} <span className="ready-group-count">{players.length}</span>
+      </h4>
+      <ul className="chips">
+        {players.map((player) => (
+          <li key={player.id} className={`chip ${player.id === youId ? "you" : ""}`}>
+            {player.emoji && <span>{player.emoji}</span>}
+            {player.name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Who has tapped "ready" for the next round and who the round is still waiting for. */
+export function ReadyStatus({ players, youId }: { players: PlayerSummary[]; youId?: string }) {
+  const { ready, waiting, offline } = readiness(players);
+  const total = ready.length + waiting.length;
+  return (
+    <section className={`ready-status ${waiting.length === 0 ? "all" : ""}`}>
+      <p className="ready-summary">
+        {waiting.length === 0 ? "Kaikki valmiina!" : `Valmiina ${ready.length}/${total} · odotetaan ${waiting.length}`}
+      </p>
+      <div className="ready-groups">
+        <ReadyGroup title="Valmiina" players={ready} youId={youId} kind="ready" />
+        <ReadyGroup title="Ei vielä valmiina" players={waiting} youId={youId} kind="waiting" />
+        <ReadyGroup title="Ei yhteyttä (ei estä aloitusta)" players={offline} youId={youId} kind="offline" />
+      </div>
+    </section>
   );
 }
 

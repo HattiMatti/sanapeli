@@ -106,7 +106,7 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
       if (client.playerId) game.nominate(client.playerId, message.playerId);
       return;
     case "start":
-      if (game.controls(client.playerId)) game.start();
+      if (game.controls(client.playerId)) game.requestStart();
       return;
     case "settings":
       game.changeSettings(message.settings, client.playerId ?? "");

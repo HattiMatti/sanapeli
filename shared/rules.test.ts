@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findPath, isAdjacent, isValidPath, isValidSettings, neighbors, scoreWord, wordFromPath } from "./rules.ts";
+import { findPath, isAdjacent, isValidPath, isValidSettings, neighbors, readiness, scoreWord, wordFromPath } from "./rules.ts";
 
 test("findPath traces a word or reports it can't", () => {
   const board = "talokissuuauuuuu".split("");
@@ -62,4 +62,14 @@ test("word from path and one point per letter, plus a bonus past five letters", 
     ["ta", "tal", "talo", "talot", "taloja", "talossa", "ilokaasu", "talollinen"].map(scoreWord),
     [0, 3, 4, 5, 8, 11, 14, 20],
   );
+});
+
+test("readiness splits players into ready, waiting and offline", () => {
+  const players = [
+    { id: "a", connected: true, ready: true },
+    { id: "b", connected: true, ready: false },
+    { id: "c", connected: false, ready: false },
+  ];
+  const { ready, waiting, offline } = readiness(players);
+  assert.deepEqual([ready.map((p) => p.id), waiting.map((p) => p.id), offline.map((p) => p.id)], [["a"], ["b"], ["c"]]);
 });
