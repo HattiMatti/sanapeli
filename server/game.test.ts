@@ -279,6 +279,25 @@ test("players pick an avatar and get ready in the lobby", () => {
   assert.equal(game.players.get("a")!.ready, false, "no readying mid-round");
 });
 
+test("a new round from the results waits until every connected player is ready", () => {
+  const { game, time } = setup();
+  time.advance(COUNTDOWN_MS + ROUND_MS + 1_000);
+  assert.equal(game.phase, "results");
+  game.setReady("a", true);
+  game.requestStart();
+  assert.equal(game.phase, "results", "Bertta isn't ready yet");
+  game.setConnected("b", false);
+  game.requestStart();
+  assert.equal(game.phase, "playing", "a player who dropped out doesn't hold the round up");
+});
+
+test("the lobby can start a round before everyone is ready", () => {
+  const game = new Game(new Dictionary(["talo"]), () => {}, fakeClock().clock);
+  game.join("a", "Aino");
+  game.requestStart();
+  assert.equal(game.phase, "playing");
+});
+
 test("the first to find the secret word gets the bonus, even when it is shared", () => {
   const { game, time } = setup(PARTY, null, "kissa");
   assert.deepEqual(game.stateFor(null, "").secret, { length: 5, foundBy: null }, "only the length is public");

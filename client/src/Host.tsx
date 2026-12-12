@@ -14,6 +14,7 @@ import {
   ConnectionBanner,
   Countdown,
   ModePicker,
+  ReadyStatus,
   Results,
   SecretBadge,
   TwistBadge,
@@ -21,6 +22,7 @@ import {
   formatTime,
   minutesLabel,
   modeLabel,
+  nextRoundLabel,
   nightRoundsLabel,
 } from "./common.tsx";
 import { snapshot, soundCues, type SoundCue, type SoundSnapshot } from "./soundCues.ts";
@@ -165,6 +167,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
   if (state.phase === "results" && state.results) {
     const night = state.results.night;
     const toMenu = () => send({ type: "reset-scores" });
+    const next = nextRoundLabel(state.players);
     return (
       <main className="screen host host-results">
         <ConnectionBanner connected={connected} />
@@ -179,13 +182,14 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
                 <button className="secondary" onClick={() => confirm("Nollataanko kokonaispisteet?") && toMenu()}>
                   Nollaa pisteet
                 </button>
-                <button className="primary" onClick={start}>
-                  Uusi kierros
+                <button className="primary" onClick={start} disabled={!next.allReady}>
+                  {next.label}
                 </button>
               </>
             )}
           </div>
         </header>
+        {!night?.final && <ReadyStatus players={state.players} />}
         <div className={`host-columns ${night ? "scores-only" : ""}`}>
           <Results key={state.results.round} results={state.results} big onRemove={remove} />
           {!night && (

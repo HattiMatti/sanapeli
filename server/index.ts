@@ -101,7 +101,7 @@ function handleMessage(socket: WebSocket, client: Client, message: ClientMessage
       game.kick(message.playerId);
       return;
     case "start":
-      game.start();
+      game.requestStart();
       return;
     case "settings":
       game.changeSettings(message.settings);

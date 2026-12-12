@@ -7,6 +7,7 @@ import {
   findPath,
   isValidPath,
   isValidSettings,
+  readiness,
   wordFromPath,
   type Board,
   type GameSettings,
@@ -160,6 +161,12 @@ export class Game {
     const extras = PARTY_EXTRAS.filter((extra) => settings.extras.includes(extra));
     this.settings = { size, minLength, seconds, style, nightRounds, extras };
     this.onChange();
+  }
+
+  /** A start from the results waits until every connected player is ready for the next round. */
+  requestStart(): void {
+    if (this.phase === "results" && readiness(this.players.values()).waiting.length > 0) return;
+    this.start();
   }
 
   /** `board`, `twist` and `secret` are for tests; normally they are generated. */

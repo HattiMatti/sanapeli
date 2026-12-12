@@ -41,6 +41,17 @@ export const MIN_WORD_LENGTH: number = MIN_LENGTH_OPTIONS[0];
 export const MAX_WORD_LENGTH = 36;
 export const COUNTDOWN_MS = 3_000;
 
+/** Who has tapped "ready" for the next round. A player who lost their connection doesn't hold the next round up. */
+export function readiness<T extends { connected: boolean; ready: boolean }>(players: Iterable<T>): { ready: T[]; waiting: T[]; offline: T[] } {
+  const result = { ready: [] as T[], waiting: [] as T[], offline: [] as T[] };
+  for (const player of players) {
+    if (!player.connected) result.offline.push(player);
+    else if (player.ready) result.ready.push(player);
+    else result.waiting.push(player);
+  }
+  return result;
+}
+
 /** Letters in row-major order, lowercase. Always square. */
 export type Board = string[];
 

@@ -1078,6 +1078,57 @@ a {
   color: var(--good);
   animation: pulse 1.5s infinite;
 }
+.ready-status {
+  background: var(--panel);
+  border: 2px solid var(--panel-2);
+  border-radius: 16px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ready-status.all {
+  border-color: var(--good);
+}
+.ready-summary {
+  margin: 0;
+  font-weight: 800;
+  text-align: center;
+}
+.ready-status.all .ready-summary {
+  color: var(--good);
+  animation: pulse 1.5s infinite;
+}
+.ready-groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 24px;
+}
+.ready-group h4 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--muted);
+}
+.ready-group-count {
+  font-weight: 800;
+}
+.ready-group.ready .chip {
+  background: color-mix(in srgb, var(--good) 22%, var(--panel-2));
+}
+.ready-group.ready .chip::after {
+  content: "✓";
+  color: var(--good);
+  font-weight: 800;
+}
+.ready-group.waiting .chip::after {
+  content: "…";
+  color: var(--muted);
+}
+.ready-group.offline .chip {
+  opacity: 0.4;
+}
 .avatar.emoji {
   font-size: 2.9rem;
   font-weight: 400;

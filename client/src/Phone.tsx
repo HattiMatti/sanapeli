@@ -4,7 +4,7 @@ import { AVATAR_EMOJIS, wordFromPath, type GameSettings } from "../../shared/rul
 import { isRushOn } from "../../shared/twists.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, ModePicker, PlayerChips, Results, SecretBadge, Timer, TwistBadge, modeLabel } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, ModePicker, PlayerChips, ReadyStatus, Results, SecretBadge, Timer, TwistBadge, modeLabel, nextRoundLabel } from "./common.tsx";
 import { sounds, useSoundControls } from "./sounds.ts";
 
 const ID_KEY = "sanapeli-id";
@@ -264,29 +264,31 @@ export function Phone() {
 
   if (state.phase === "results" && state.results) {
     const night = state.results.night;
+    const next = nextRoundLabel(state.players);
     return (
       <main className="screen">
         <ConnectionBanner connected={connected} />
         <header className="bar">
           <h2>Kierros {state.results.round}</h2>
-          {!night?.final && (
-            <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
-              Uusi kierros
-            </button>
-          )}
         </header>
-        {!night?.final && (
-          <button
-            className={`ready-button ${you?.ready ? "active" : ""}`}
-            onClick={() => send({ type: "ready", ready: !you?.ready })}
-            disabled={!connected}
-          >
-            {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
-          </button>
-        )}
         {!night && <Options settings={state.settings} prefix="Seuraava kierros: " connected={connected} send={send} />}
         {night?.final && <p className="muted">Peli-ilta ohi – pisteet näkyvät isolla ruudulla, ja peli palaa valikkoon.</p>}
         <Results key={state.results.round} results={state.results} youId={id} />
+        {!night?.final && (
+          <>
+            <ReadyStatus players={state.players} youId={id} />
+            <button
+              className={`ready-button ${you?.ready ? "active" : ""}`}
+              onClick={() => send({ type: "ready", ready: !you?.ready })}
+              disabled={!connected}
+            >
+              {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
+            </button>
+            <button className="primary big" onClick={() => send({ type: "start" })} disabled={!connected || !next.allReady}>
+              {next.label}
+            </button>
+          </>
+        )}
       </main>
     );
   }
