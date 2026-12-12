@@ -28,5 +28,9 @@ for (const line of text.split("\n").slice(1)) {
 const sorted = [...classes].sort(([a], [b]) => a.localeCompare(b, "fi"));
 mkdirSync(new URL("../data/", import.meta.url), { recursive: true });
 const body = sorted.map(([word, known]) => `${word}\t${[...known].join(", ")}`).join("\n");
-writeFileSync(OUT_FILE, `# word<TAB>category — Nykysuomen sanalista 2024. Compounds are marked when the server starts.\n${body}\n`);
+writeFileSync(
+  OUT_FILE,
+  "# word<TAB>category — Nykysuomen sanalista 2024, Kotimaisten kielten keskus (https://kotus.fi/sanakirjat/kielitoimiston-sanakirja/nykysuomen-sana-aineistot/nykysuomen-sanalista/), CC BY 4.0. Pelissä lista on lyhennetty laudalle sopiviin sanoihin. Compounds are marked when the server starts.\n" +
+    `${body}\n`,
+);
 console.log(`Wrote ${sorted.length} words to data/words.txt`);

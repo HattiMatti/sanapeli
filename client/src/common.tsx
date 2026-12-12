@@ -402,7 +402,11 @@ export function Results({ results, youId, big = false, onRemove }: ResultsProps)
 export function Attribution() {
   return (
     <footer className="attribution">
-      Sanalista: Nykysuomen sanalista 2024, Kotimaisten kielten keskus,{" "}
+      Sanalista:{" "}
+      <a href="https://kotus.fi/sanakirjat/kielitoimiston-sanakirja/nykysuomen-sana-aineistot/nykysuomen-sanalista/">
+        Nykysuomen sanalista 2024
+      </a>
+      , Kotimaisten kielten keskus. Pelissä lista on lyhennetty laudalle sopiviin sanoihin.{" "}
       <a href="https://creativecommons.org/licenses/by/4.0/deed.fi">CC BY 4.0</a>
     </footer>
   );

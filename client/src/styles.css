@@ -180,8 +180,17 @@ a {
 
 .attribution {
   margin-top: auto;
+  max-width: 42rem;
   font-size: 0.75rem;
+  line-height: 1.35;
   color: var(--muted);
+}
+.attribution a {
+  text-decoration: underline;
+}
+.screen.host .attribution {
+  align-self: center;
+  text-align: center;
 }
 
 /* Game screen */

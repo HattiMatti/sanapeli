@@ -1,4 +1,4 @@
-# word<TAB>category — Nykysuomen sanalista 2024. Compounds are marked when the server starts.
+# word<TAB>category — Nykysuomen sanalista 2024, Kotimaisten kielten keskus (https://kotus.fi/sanakirjat/kielitoimiston-sanakirja/nykysuomen-sana-aineistot/nykysuomen-sanalista/), CC BY 4.0. Pelissä lista on lyhennetty laudalle sopiviin sanoihin. Compounds are marked when the server starts.
 aah	interjektio
 aakkonen	substantiivi
 aakkosellinen	adjektiivi
