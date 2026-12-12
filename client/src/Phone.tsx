@@ -4,7 +4,7 @@ import { AVATAR_EMOJIS, teamName, wordFromPath } from "../../shared/rules.ts";
 import { isRushOn } from "../../shared/twists.ts";
 import { useBefore, useGame, useServerNow } from "./connection.ts";
 import { Grid } from "./Grid.tsx";
-import { Attribution, ConnectionBanner, Countdown, GameMenu, PlayerChips, Results, SecretBadge, Timer, TitleMark, TwistBadge } from "./common.tsx";
+import { Attribution, ConnectionBanner, Countdown, GameMenu, PlayerChips, ReadyStatus, Results, SecretBadge, Timer, TitleMark, TwistBadge, nextRoundLabel } from "./common.tsx";
 import { SKINS, canEquip, dismissUnlock, equipSkin, progressLabel, recordFind, recordRound, skinById, useSkins, type SkinId, type SkinState } from "./skins.ts";
 import { sounds, useSoundControls } from "./sounds.ts";
 
@@ -391,28 +391,14 @@ export function Phone() {
 
   if (state.phase === "results" && state.results) {
     const night = state.results.night;
+    const next = nextRoundLabel(state.players);
     return (
       <main className="screen">
         <ConnectionBanner connected={connected} />
         <div className="results-controls">
           <header className="bar">
             <h2>Kierros {state.results.round}</h2>
-            {isHost && !night?.final && (
-              <button className="primary" onClick={() => send({ type: "start" })} disabled={!connected}>
-                Uusi kierros
-              </button>
-            )}
           </header>
-          {!night?.final && !isHost && <p className="waiting">Odotetaan, että isäntä aloittaa seuraavan kierroksen.</p>}
-          {!night?.final && (
-            <button
-              className={`ready-button ${you?.ready ? "active" : ""}`}
-              onClick={() => send({ type: "ready", ready: !you?.ready })}
-              disabled={!connected}
-            >
-              {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
-            </button>
-          )}
           {isHost && !night?.final && (
             <button className="secondary" onClick={() => send({ type: "reset-scores" })}>
               Valikkoon
@@ -422,6 +408,25 @@ export function Phone() {
           {night?.final && <p className="muted">Peli-ilta ohi – peli palaa pian valikkoon.</p>}
         </div>
         <Results key={state.results.round} results={state.results} youId={id} />
+        {!night?.final && (
+          <div className="results-controls">
+            <ReadyStatus players={state.players} youId={id} />
+            <button
+              className={`ready-button ${you?.ready ? "active" : ""}`}
+              onClick={() => send({ type: "ready", ready: !you?.ready })}
+              disabled={!connected}
+            >
+              {you?.ready ? "✓ Olet valmis seuraavaan" : "Olen valmis seuraavaan"}
+            </button>
+            {isHost ? (
+              <button className="primary big" onClick={() => send({ type: "start" })} disabled={!connected || !next.allReady}>
+                {next.label}
+              </button>
+            ) : (
+              <p className="waiting">Odotetaan, että isäntä aloittaa seuraavan kierroksen.</p>
+            )}
+          </div>
+        )}
       </main>
     );
   }

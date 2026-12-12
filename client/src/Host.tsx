@@ -13,6 +13,7 @@ import {
   Awards,
   ConnectionBanner,
   Countdown,
+  ReadyStatus,
   Results,
   TeamScores,
   TitleMark,
@@ -172,6 +173,7 @@ function HostScreen({ state, connected, now, revealing, send }: HostScreenProps)
             )}
           </div>
         </header>
+        {!night?.final && <ReadyStatus players={state.players} />}
         <div className="host-columns">
           <Results key={state.results.round} results={state.results} big onRemove={remove} />
         </div>
